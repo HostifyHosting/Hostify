@@ -1,4 +1,4 @@
-# GoOnline ⚡
+# Hostify ⚡
 
 Ai vào cũng có thể viết HTML/CSS/JS và bấm **Đăng lên mạng** để nhận ngay một link `https://domain-cua-ban/s/abc12345`.
 Link sống **20 phút**, sau đó trang tự bị xoá. Không cần đăng nhập, không dùng database: dữ liệu nằm trong thư mục `data/`.
@@ -15,11 +15,11 @@ Muốn test nhanh phần hết hạn thì chạy `TTL_MINUTES=1 npm start`.
 ## Đưa lên Pterodactyl
 
 1. **Tạo server** với egg **Node.js** (Node 18 trở lên). Startup file: `index.js`.
-2. **Upload code**: kéo cả thư mục `goonline` (không cần `node_modules`, không cần `data`) lên qua tab *Files* hoặc SFTP.
+2. **Upload code**: kéo cả thư mục code (không cần `node_modules`, không cần `data`) lên qua tab *Files* hoặc SFTP.
    Nếu egg có biến *Git Repo* thì có thể trỏ thẳng tới repo.
 3. Egg thường tự chạy `npm install` khi khởi động. Nếu egg của bạn không làm việc đó, điền `express` vào biến *Additional Node packages*.
 4. **Port**: app tự đọc biến `SERVER_PORT` mà Pterodactyl cấp, nên không cần chỉnh gì.
-5. Bấm **Start**. Khi console in ra `[goonline] chạy tại http://0.0.0.0:<port>` là app đã chạy.
+5. Bấm **Start**. Khi console in ra `[hostify] chạy tại http://0.0.0.0:<port>` là app đã chạy.
    Lúc này bạn có thể mở `http://IP:port` để dùng thử.
 
 ### Gắn domain + HTTPS (rất nên làm)
@@ -56,7 +56,7 @@ Khi đó, nếu một trang lừa đảo bị Google chặn, chỉ domain đó b
 
 ## Các lớp chống lạm dụng có sẵn
 
-- Trang người dùng chạy trong **CSP sandbox**: JS của họ không đọc được cookie hay localStorage của GoOnline.
+- Trang người dùng chạy trong **CSP sandbox**: JS của họ không đọc được cookie hay localStorage của Hostify.
 - `form-action 'none'` và `connect-src 'none'`: trang không gửi form và không gọi `fetch` ra ngoài, nên không gửi được dữ liệu người khác nhập vào. Mặc định từ chối nội dung có ô nhập mật khẩu.
 - Banner cố định ở cuối trang, có đồng hồ đếm ngược và nút **Báo cáo**. Banner nằm trong Shadow DOM và tự gắn lại nếu bị xoá.
 - `X-Robots-Tag: noindex`: công cụ tìm kiếm không index trang người dùng.

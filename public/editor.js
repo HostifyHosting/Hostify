@@ -1,19 +1,24 @@
 (function () {
   'use strict';
 
-  var DRAFT_KEY = 'goonline:draft';
-  var SESSION_KEY = 'goonline:session';
+  var DRAFT_KEY = 'hostify:draft';
+  var SESSION_KEY = 'hostify:session';
   var cfg = { ttlMs: 20 * 60 * 1000, maxBytes: 200 * 1024 };
 
   var TEMPLATE = {
-    html: '<main>\n  <h1>Xin chào từ GoOnline 👋</h1>\n  <p>Sửa HTML, CSS, JS bên trái rồi bấm <b>Đăng lên mạng</b>.</p>\n  <button id="btn">Bấm thử</button>\n</main>\n',
+    html: '<main>\n  <h1>Xin chào từ Hostify 👋</h1>\n  <p>Sửa HTML, CSS, JS bên trái rồi bấm <b>Đăng lên mạng</b>.</p>\n  <button id="btn">Bấm thử</button>\n</main>\n',
     css: 'body {\n  font-family: system-ui, sans-serif;\n  min-height: 100vh;\n  margin: 0;\n  display: grid;\n  place-items: center;\n  background: linear-gradient(135deg, #0066cc, #30d158);\n  color: white;\n  text-align: center;\n}\n\nbutton {\n  font-size: 16px;\n  padding: 10px 18px;\n  border: 0;\n  border-radius: 999px;\n  cursor: pointer;\n}\n',
     js: "let n = 0;\ndocument.getElementById('btn').addEventListener('click', (e) => {\n  n++;\n  e.target.textContent = 'Đã bấm ' + n + ' lần';\n});\n",
   };
 
   // ---------- lưu trữ an toàn ----------
   function load(key) {
-    try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; }
+    try {
+      var raw = localStorage.getItem(key);
+      // Giữ bản nháp/phiên của người dùng từ thời tên cũ GoOnline.
+      if (raw == null) raw = localStorage.getItem(key.replace('hostify:', 'goonline:'));
+      return JSON.parse(raw || 'null');
+    } catch (e) { return null; }
   }
   function save(key, val) {
     try { val == null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* bỏ qua */ }

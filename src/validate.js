@@ -26,7 +26,7 @@ function validateContent(body) {
   const all = out.html + '\n' + out.js;
   // Chống phishing: không cho ô nhập mật khẩu (kể cả tạo bằng JS).
   if (/type\s*=\s*["']?password/i.test(all) || /\.type\s*=\s*["'`]password/i.test(all) || /["'`]type["'`]\s*,\s*["'`]password/i.test(all)) {
-    throw new HttpError(400, 'GoOnline không cho phép ô nhập mật khẩu (chống lừa đảo).');
+    throw new HttpError(400, 'Hostify không cho phép ô nhập mật khẩu (chống lừa đảo).');
   }
   return out;
 }

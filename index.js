@@ -42,5 +42,5 @@ app.use(express.static(pub, { maxAge: 0 }));
 app.use((req, res) => res.status(404).send('Không tìm thấy'));
 
 app.listen(config.port, config.host, () => {
-  console.log(`[goonline] chạy tại http://${config.host}:${config.port} (TTL ${config.ttlMs / 60000} phút)`);
+  console.log(`[hostify] chạy tại http://${config.host}:${config.port} (TTL ${config.ttlMs / 60000} phút)`);
 });

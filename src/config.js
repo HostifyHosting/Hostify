@@ -24,7 +24,7 @@ module.exports = {
   createWindowMs: num(process.env.CREATE_WINDOW_MINUTES, 10) * 60 * 1000,
   maxTotalActive: num(process.env.MAX_TOTAL_ACTIVE, 500),
   reportThreshold: num(process.env.REPORT_THRESHOLD, 3),
-  // Origin công khai dùng để tạo link, ví dụ https://goonline.example.com (để trống = theo request).
+  // Origin công khai dùng để tạo link, ví dụ https://hostify.example.com (để trống = theo request).
   publicOrigin: (process.env.PUBLIC_ORIGIN || '').replace(/\/+$/, ''),
   // Nếu có domain riêng cho trang người dùng, ví dụ https://s.example.com
   siteOrigin: (process.env.SITE_ORIGIN || '').replace(/\/+$/, ''),

@@ -14,7 +14,7 @@ function editorOrigin(req) {
 
 function sitePolicy() {
   const parts = [
-    // Origin "opaque": JS của người dùng không chạm được cookie/localStorage của GoOnline.
+    // Origin "opaque": JS của người dùng không chạm được cookie/localStorage của Hostify.
     'sandbox allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads',
     "form-action 'none'",
     "base-uri 'none'",
@@ -40,10 +40,10 @@ function bannerScript(meta, reportUrl, homeUrl) {
   return `<script>(function(){
 var d=${data},skew=Date.now()-d.now;
 function make(){
-  var host=document.createElement('goonline-banner');
+  var host=document.createElement('hostify-banner');
   host.setAttribute('style','all:initial!important;position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:2147483647!important;display:block!important;opacity:1!important;visibility:visible!important;transform:none!important;pointer-events:auto!important;');
   var r=host.attachShadow({mode:'closed'});
-  r.innerHTML='<style>:host{all:initial}.b{font:13px/1.4 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;display:flex;gap:4px 10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 14px calc(8px + env(safe-area-inset-bottom));background:rgba(29,29,31,.86);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px);color:#f5f5f7;border-top:1px solid rgba(255,255,255,.12)}a{color:#2997ff;text-decoration:none;font-weight:600}a:hover{text-decoration:underline}b{font-variant-numeric:tabular-nums;font-weight:600}@media (prefers-reduced-transparency:reduce){.b{background:#1d1d1f;backdrop-filter:none;-webkit-backdrop-filter:none}}</style><div class="b">Trang tạm do <a target="_blank" rel="noopener" href="'+d.home+'">GoOnline</a> tạo · hết hạn sau <b>--:--</b> · Không nhập thông tin cá nhân · <a target="_blank" rel="noopener" href="'+d.report+'">Báo cáo</a></div>';
+  r.innerHTML='<style>:host{all:initial}.b{font:13px/1.4 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;display:flex;gap:4px 10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 14px calc(8px + env(safe-area-inset-bottom));background:rgba(29,29,31,.86);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px);color:#f5f5f7;border-top:1px solid rgba(255,255,255,.12)}a{color:#2997ff;text-decoration:none;font-weight:600}a:hover{text-decoration:underline}b{font-variant-numeric:tabular-nums;font-weight:600}@media (prefers-reduced-transparency:reduce){.b{background:#1d1d1f;backdrop-filter:none;-webkit-backdrop-filter:none}}</style><div class="b">Trang tạm do <a target="_blank" rel="noopener" href="'+d.home+'">Hostify</a> tạo · hết hạn sau <b>--:--</b> · Không nhập thông tin cá nhân · <a target="_blank" rel="noopener" href="'+d.report+'">Báo cáo</a></div>';
   var t=r.querySelector('b');
   function tick(){var s=Math.max(0,Math.round((d.exp-(Date.now()-skew))/1000));t.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');if(s<=0)location.reload();}
   tick();setInterval(tick,1000);
@@ -63,7 +63,7 @@ function buildPage(meta, content, reportUrl, homeUrl) {
   let html = content.html || '';
 
   if (!/<html[\s>]/i.test(html)) {
-    html = `<!DOCTYPE html>\n<html lang="vi">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>GoOnline</title>\n</head>\n<body>\n${html}\n</body>\n</html>`;
+    html = `<!DOCTYPE html>\n<html lang="vi">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Hostify</title>\n</head>\n<body>\n${html}\n</body>\n</html>`;
   }
   // CSS vào cuối <head>; JS và banner vào cuối <body>.
   html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${css}\n</head>`) : css + html;
@@ -76,7 +76,7 @@ function buildPage(meta, content, reportUrl, homeUrl) {
 function messagePage(title, text, homeUrl) {
   return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>
 <meta name="color-scheme" content="light dark"><style>:root{--bg:#f5f5f7;--label:#1d1d1f;--secondary:#6e6e73;--link:#0066cc}@media (prefers-color-scheme:dark){:root{--bg:#000;--label:#f5f5f7;--secondary:#a1a1a6;--link:#2997ff}}body{font:17px/1.47 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--label);display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;box-sizing:border-box}main{max-width:440px;text-align:center}h1{font-size:28px;letter-spacing:-.4px;margin:0 0 8px}p{color:var(--secondary)}a{color:var(--link);font-weight:600;text-decoration:none}</style>
-</head><body><main><h1>${esc(title)}</h1><p>${esc(text)}</p><p><a href="${esc(homeUrl)}">Tạo trang mới với GoOnline →</a></p></main></body></html>`;
+</head><body><main><h1>${esc(title)}</h1><p>${esc(text)}</p><p><a href="${esc(homeUrl)}">Tạo trang mới với Hostify →</a></p></main></body></html>`;
 }
 
 router.get('/s/:id', (req, res) => {

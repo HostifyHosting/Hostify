@@ -1,7 +1,7 @@
 {
-  "name": "goonline",
+  "name": "hostify",
   "version": "1.0.0",
-  "description": "GoOnline - tạo trang HTML/CSS/JS tạm thời, sống 20 phút",
+  "description": "Hostify - tạo trang HTML/CSS/JS tạm thời, sống 20 phút",
   "main": "index.js",
   "private": true,
   "engines": { "node": ">=18" },
