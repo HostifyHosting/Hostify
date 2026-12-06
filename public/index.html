@@ -4,96 +4,230 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-  <title>Hostify</title>
-  <meta name="description" content="Viết HTML, CSS, JS và có ngay một đường link sống trong 20 phút.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230066cc'/><path d='M9 17l5-9v7h5l-5 9v-7z' fill='white'/></svg>">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
-  <link rel="stylesheet" href="/editor.css">
+  <meta name="theme-color" content="#faf5ff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c0a14" media="(prefers-color-scheme: dark)">
+  <title>Hostify · Deploy web tĩnh và serverless function từ GitHub</title>
+  <meta name="description" content="Đẩy code lên GitHub, có ngay link. Web tĩnh, thư mục api/ thành serverless function, KV lưu dữ liệu. Miễn phí.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/landing.css">
 </head>
 <body>
-  <header class="bar">
-    <div class="bar-row">
+  <a class="sr-only" href="#main">Bỏ qua tới nội dung</a>
+  <header class="topbar">
+    <div class="topbar-inner">
       <a class="brand" href="/" aria-label="Hostify, trang chủ">
-        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M9 17l5-9v7h5l-5 9v-7z"/></svg>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect class="mark-bg" width="32" height="32" rx="8"/><path class="mark-fg" d="M9 17l5-9v7h5l-5 9v-7z"/></svg>
         <span>Hostify</span>
       </a>
-
-      <p class="status" id="status" role="status" aria-live="polite">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span id="statusText">Bản nháp</span>
-      </p>
-
-      <div class="bar-actions">
-        <button class="btn plain" id="newBtn" type="button">Trang mới</button>
-        <button class="btn prominent" id="publishBtn" type="button">
-          <span class="spinner" aria-hidden="true"></span>
-          <span class="btn-label" id="publishLabel">Đăng lên mạng</span>
-        </button>
-      </div>
+      <nav class="nav hide-md" aria-label="Trang chủ">
+        <a href="#features">Tính năng</a>
+        <a href="#docs">Hướng dẫn</a>
+        <a href="/play">Playground</a>
+      </nav>
+      <div class="spacer"></div>
+      <a class="btn ghost sm" href="/login" data-auth="guest">Đăng nhập</a>
+      <a class="btn primary sm" href="/signup" data-auth="guest">Bắt đầu miễn phí</a>
+      <a class="btn primary sm" href="/dashboard" data-auth="user" hidden>Vào dashboard</a>
     </div>
-    <!-- Dây cháy chậm: thời gian còn lại của link, ngắn dần theo từng giây -->
-    <div class="fuse" id="fuse" aria-hidden="true"><span class="fuse-fill" id="fuseFill"></span></div>
   </header>
 
-  <section class="live hidden" id="livePanel" aria-label="Trang đang online">
-    <div class="live-main">
-      <span class="live-label">Link công khai</span>
-      <a class="live-url" id="liveLink" target="_blank" rel="noopener"></a>
-    </div>
-    <div class="live-side">
-      <p class="remaining" id="remaining"><span class="sr-only">Thời gian còn lại: </span><span id="timer">--:--</span></p>
-      <button class="btn bordered" id="copyBtn" type="button">Sao chép link</button>
-      <button class="btn bordered destructive" id="deleteBtn" type="button">Xoá…</button>
-    </div>
-  </section>
-
-  <div class="view-switch" role="tablist" aria-label="Chế độ xem">
-    <button class="seg active" role="tab" aria-selected="true" data-view="code" type="button">Mã nguồn</button>
-    <button class="seg" role="tab" aria-selected="false" data-view="preview" type="button">Xem trước</button>
-  </div>
-
-  <main class="workspace" data-view="code">
-    <section class="card editor-card" aria-label="Mã nguồn">
-      <div class="card-head">
-        <div class="segmented" role="tablist" aria-label="Ngôn ngữ">
-          <button class="seg active" role="tab" aria-selected="true" data-tab="html" type="button">HTML</button>
-          <button class="seg" role="tab" aria-selected="false" data-tab="css" type="button">CSS</button>
-          <button class="seg" role="tab" aria-selected="false" data-tab="js" type="button">JS</button>
+  <main id="main">
+    <section class="hero">
+      <div class="wrap">
+        <p class="eyebrow"><span class="badge prod">Mới</span> Serverless function + KV ngay trong repo</p>
+        <h1>Push lên GitHub.<br>Có link sau vài giây.</h1>
+        <p class="lead">Hostify phục vụ thẳng HTML, CSS, JS của bạn, không cần build. File trong <code>api/</code> tự thành serverless function, dữ liệu lưu trong KV có sẵn.</p>
+        <div class="row hero-cta">
+          <a class="btn primary lg" href="/signup">Tạo project đầu tiên</a>
+          <a class="btn lg" href="/play">Thử Playground 20 phút</a>
         </div>
-        <span class="size" id="size" title="Dung lượng trang">0 KB</span>
       </div>
-      <div class="editors">
-        <div class="editor" data-editor="html"></div>
-        <div class="editor hidden" data-editor="css"></div>
-        <div class="editor hidden" data-editor="js"></div>
+
+      <div class="wrap demo" aria-label="Ví dụ cấu trúc project">
+        <div class="card demo-card">
+          <div class="demo-bar"><span></span><span></span><span></span><b>my-app</b></div>
+          <div class="demo-grid">
+            <pre class="tree" aria-label="Cây thư mục"><span class="dir">my-app/</span>
+├─ index.html
+├─ style.css
+├─ app.js
+├─ <span class="dir">api/</span>
+│  ├─ hello.js      <span class="arrow">→ /api/hello</span>
+│  └─ <span class="dir">users/</span>
+│     └─ [id].js    <span class="arrow">→ /api/users/:id</span>
+└─ hostify.json</pre>
+            <pre class="code" aria-label="Mã api/hello.js"><span class="c">// api/hello.js</span>
+<span class="k">import</span> { kv } <span class="k">from</span> <span class="s">'hostify'</span>;
+
+<span class="k">export default async</span> (req) => {
+  <span class="k">const</span> views = <span class="k">await</span> kv.incr(<span class="s">'views'</span>);
+  <span class="k">return</span> Response.json({ views });
+};</pre>
+          </div>
+          <div class="demo-foot">
+            <span class="badge ready">Sẵn sàng</span>
+            <span class="mono small">my-app.<span id="dom">hostify.ccwu.cc</span></span>
+            <span class="spacer"></span>
+            <span class="muted small">Deploy xong trong 3 giây</span>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section class="card preview-card" aria-label="Xem trước">
-      <div class="card-head">
-        <span class="card-title">Xem trước</span>
-        <span class="card-hint">Cập nhật khi bạn gõ</span>
+    <section class="section" id="features" aria-labelledby="f-h">
+      <div class="wrap">
+        <h2 id="f-h" class="section-title">Đủ để chạy một web thật</h2>
+        <div class="features">
+          <article class="feature">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"/></svg>
+            <h3>Deploy từ GitHub</h3>
+            <p>Gắn repo công khai hoặc private. Push lên nhánh chính thì cập nhật production, nhánh khác thì có link xem trước riêng.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            <h3>Serverless function</h3>
+            <p>Mỗi file trong <code>api/</code> là một endpoint. Chạy trong sandbox cô lập, tối đa 10–30 giây mỗi lượt, có <code>fetch</code>, biến môi trường và log.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8c4.97 0 9-1.34 9-3s-4.03-3-9-3-9 1.34-9 3 4.03 3 9 3zM21 12c0 1.66-4 3-9 3s-9-1.34-9-3M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+            <h3>KV có sẵn</h3>
+            <p>Lưu dữ liệu ngay trên máy chủ, không cần database ngoài. Có TTL, đếm, liệt kê theo tiền tố, xem và sửa trong dashboard.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            <h3>Quay lại bản cũ tức thì</h3>
+            <p>Mỗi lần deploy là một bản bất biến có link riêng. Đưa bản cũ lên production chỉ bằng một nút.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+            <h3>Kéo thả thư mục</h3>
+            <p>Không dùng Git? Kéo thư mục web hoặc file .zip vào dashboard là xong.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <h3>Gọn và riêng tư</h3>
+            <p>Mỗi project có subdomain HTTPS riêng. Webhook ký HMAC, biến môi trường được mã hoá khi lưu.</p>
+          </article>
+        </div>
       </div>
-      <iframe id="preview" title="Xem trước trang" sandbox="allow-scripts allow-modals"></iframe>
+    </section>
+
+    <section class="section docs" id="docs" aria-labelledby="d-h">
+      <div class="wrap">
+        <h2 id="d-h" class="section-title">Hướng dẫn nhanh</h2>
+        <div class="doc-grid">
+          <nav class="doc-toc" aria-label="Mục lục hướng dẫn">
+            <a href="#d-start">Bắt đầu</a>
+            <a href="#d-fn">Serverless function</a>
+            <a href="#d-kv">KV</a>
+            <a href="#d-env">Biến môi trường</a>
+            <a href="#d-config">hostify.json</a>
+            <a href="#d-limits">Giới hạn</a>
+          </nav>
+          <div class="doc-body">
+            <article id="d-start">
+              <h3>1. Bắt đầu</h3>
+              <ol>
+                <li>Tạo tài khoản, bấm <b>Project mới</b>.</li>
+                <li>Nhập repo GitHub (vd <code>owner/my-site</code>) và nhánh, hoặc kéo thả thư mục.</li>
+                <li>Hostify tải mã, kiểm tra cú pháp function và cho bạn link <code>ten-project.<span class="dom">hostify.ccwu.cc</span></code>.</li>
+              </ol>
+              <p>Không có bước build: file nào trong repo thì phục vụ đúng file đó. Dự án React/Vue hãy build sẵn rồi commit thư mục <code>dist/</code>, đặt <code>"outputDirectory": "dist"</code>.</p>
+            </article>
+            <article id="d-fn">
+              <h3>2. Serverless function</h3>
+              <p>File <code>api/hello.js</code> → <code>/api/hello</code>. <code>api/users/[id].js</code> → <code>/api/users/42</code> (tham số trong <code>req.params.id</code>). <code>api/[...path].js</code> bắt mọi đường dẫn con. File hoặc thư mục bắt đầu bằng <code>_</code> không thành endpoint, dùng làm thư viện.</p>
+<pre class="log doc-code">// Kiểu Web (Request → Response)
+export default async function (req) {
+  const url = new URL(req.url);
+  const name = url.searchParams.get('name') ?? 'bạn';
+  return Response.json({ hello: name });
+}
+
+// Hoặc theo method
+export async function POST(req) {
+  const body = await req.json();
+  return new Response('OK', { status: 201 });
+}</pre>
+<pre class="log doc-code">// Kiểu Express / Vercel (req, res), dùng được CommonJS
+module.exports = (req, res) => {
+  res.status(200).json({ query: req.query, body: req.body });
+};</pre>
+              <p>Có sẵn: <code>fetch</code>, <code>Response</code>, <code>Request</code>, <code>Headers</code>, <code>URL</code>, <code>URLSearchParams</code>, <code>TextEncoder</code>, <code>crypto.randomUUID()</code>, <code>crypto.hash('sha256', data)</code>, <code>crypto.hmac(...)</code>, <code>atob/btoa</code>, <code>setTimeout</code>, <code>console</code>. Import được file khác trong project và JSON. Function chạy trong sandbox WebAssembly nên <b>không có</b> <code>fs</code>, <code>child_process</code> hay package npm.</p>
+            </article>
+            <article id="d-kv">
+              <h3>3. KV</h3>
+<pre class="log doc-code">import { kv } from 'hostify';
+
+await kv.set('user:1', { name: 'An' });          // lưu JSON bất kỳ
+await kv.set('otp:1', '123456', { ttl: 300 });     // tự xoá sau 300 giây
+const user = await kv.get('user:1');                // null nếu không có
+const n = await kv.incr('views');                   // tăng số đếm
+const { keys, cursor } = await kv.list({ prefix: 'user:' });
+await kv.delete('user:1');</pre>
+              <p>Mỗi project có 10 MB, mỗi giá trị tối đa 256 KB. Xem và sửa dữ liệu ở tab <b>KV</b> trong dashboard.</p>
+            </article>
+            <article id="d-env">
+              <h3>4. Biến môi trường</h3>
+              <p>Thêm ở tab <b>Biến môi trường</b>, đọc bằng <code>process.env.TEN</code> hoặc <code>import { env } from 'hostify'</code>. Thay đổi có hiệu lực ngay, không cần deploy lại. Hostify tự thêm <code>HOSTIFY_URL</code>, <code>HOSTIFY_PROJECT</code>, <code>HOSTIFY_DEPLOYMENT_ID</code>.</p>
+            </article>
+            <article id="d-config">
+              <h3>5. hostify.json (tuỳ chọn)</h3>
+<pre class="log doc-code">{
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "spa": true,
+  "maxDuration": 20,
+  "redirects": [{ "source": "/blog/:slug", "destination": "/posts/:slug" }],
+  "rewrites":  [{ "source": "/app/(.*)", "destination": "/app.html" }],
+  "headers":   [{ "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }]
+}</pre>
+              <p><code>spa: true</code> trả <code>index.html</code> cho mọi đường dẫn không có file, hợp với React Router. Có <code>404.html</code> thì dùng làm trang lỗi. Nếu repo đã có <code>vercel.json</code>, Hostify đọc các trường tương tự ở trên.</p>
+            </article>
+            <article id="d-limits">
+              <h3>6. Giới hạn</h3>
+              <div class="table-wrap card">
+                <table>
+                  <tbody>
+                    <tr><th scope="row">Project mỗi tài khoản</th><td>5</td></tr>
+                    <tr><th scope="row">Dung lượng mỗi deploy</th><td>50 MB, 5.000 file</td></tr>
+                    <tr><th scope="row">Thời gian chạy function</th><td>10 giây (tối đa 30 giây với <code>maxDuration</code>)</td></tr>
+                    <tr><th scope="row">Bộ nhớ function</th><td>64 MB</td></tr>
+                    <tr><th scope="row">Body request / fetch ra ngoài</th><td>1 MB / 5 MB, tối đa 20 lần fetch mỗi lượt</td></tr>
+                    <tr><th scope="row">KV</th><td>10 MB mỗi project</td></tr>
+                    <tr><th scope="row">Lượt gọi function</th><td>120 lượt/phút mỗi IP</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section cta" aria-labelledby="c-h">
+      <div class="wrap card cta-card">
+        <h2 id="c-h">Có link cho project tiếp theo của bạn</h2>
+        <p class="muted">Miễn phí, không cần thẻ.</p>
+        <div class="row" style="justify-content:center">
+          <a class="btn primary lg" href="/signup" data-auth="guest">Tạo tài khoản</a>
+          <a class="btn primary lg" href="/dashboard" data-auth="user" hidden>Vào dashboard</a>
+        </div>
+      </div>
     </section>
   </main>
 
-  <footer class="foot">
-    Mỗi link tự xoá sau <span id="ttlText">20</span> phút. Không đăng trang lừa đảo, thu thập mật khẩu hay mã độc.
+  <footer class="footer">
+    <div class="wrap row">
+      <span class="muted small">© Hostify · dự án cá nhân</span>
+      <span class="spacer"></span>
+      <a class="small" href="/play">Playground</a>
+      <a class="small" href="#docs">Hướng dẫn</a>
+      <a class="small" href="https://github.com/not2pixel/go-online" rel="noopener">Mã nguồn</a>
+    </div>
+    <p class="wrap muted small" style="margin-top:8px">Không host trang lừa đảo, thu thập mật khẩu hay mã độc. Project vi phạm sẽ bị khoá.</p>
   </footer>
-
-  <div class="hud hidden" id="toast" role="status" aria-live="polite">
-    <span id="toastText"></span>
-    <button class="hud-action hidden" id="toastAction" type="button"></button>
-  </div>
-
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
-  <script src="/editor.js"></script>
+  <script src="/landing.js"></script>
 </body>
 </html>

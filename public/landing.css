@@ -1,0 +1,51 @@
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 var(--space-5); }
+.hero { padding: var(--space-8) 0 var(--space-7); text-align: center; }
+.eyebrow { display: inline-flex; gap: 10px; align-items: center; font-size: .875rem; color: var(--muted-fg); margin-bottom: var(--space-5); }
+.hero h1 { font-size: clamp(2.25rem, 6vw, 4rem); font-weight: 800; letter-spacing: -.035em; line-height: 1.05; }
+.lead { max-width: 640px; margin: var(--space-5) auto 0; font-size: clamp(1.0625rem, 1.6vw, 1.1875rem); color: var(--muted-fg); }
+.hero-cta { justify-content: center; margin-top: var(--space-6); }
+
+.demo { margin-top: var(--space-7); text-align: left; }
+.demo-card { overflow: hidden; box-shadow: var(--shadow-lg); }
+.demo-bar { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--muted); font-size: .8125rem; }
+.demo-bar span { width: 10px; height: 10px; border-radius: 50%; background: var(--border-strong); }
+.demo-bar b { margin-left: 8px; font-weight: 600; color: var(--muted-fg); }
+.demo-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+.demo-grid pre { margin: 0; padding: var(--space-5); font: .8125rem/1.75 var(--mono); overflow-x: auto; }
+.tree { border-right: 1px solid var(--border); color: var(--muted-fg); }
+.tree .dir { color: var(--fg); font-weight: 600; }
+.tree .arrow { color: var(--primary); }
+.code { background: var(--code-bg); }
+.code .k { color: var(--primary); }
+.code .s { color: var(--accent); }
+.code .c { color: var(--muted-fg); }
+.demo-foot { display: flex; align-items: center; gap: var(--space-3); padding: 12px var(--space-5); border-top: 1px solid var(--border); flex-wrap: wrap; }
+@media (max-width: 760px) { .demo-grid { grid-template-columns: 1fr; } .tree { border-right: 0; border-bottom: 1px solid var(--border); } }
+
+.section { padding: var(--space-8) 0; border-top: 1px solid var(--border); }
+.section-title { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.025em; margin-bottom: var(--space-6); }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.feature { background: var(--card); padding: var(--space-5); display: grid; gap: var(--space-2); align-content: start; }
+.feature .icon { width: 22px; height: 22px; color: var(--primary); margin-bottom: var(--space-2); }
+.feature p { color: var(--muted-fg); font-size: .9375rem; }
+
+.doc-grid { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.doc-toc { position: sticky; top: 84px; display: grid; gap: 2px; }
+.doc-toc a { padding: 6px 10px; border-radius: var(--radius-sm); color: var(--muted-fg); text-decoration: none; font-size: .9375rem; }
+.doc-toc a:hover { color: var(--fg); background: var(--muted); }
+.doc-body { display: grid; gap: var(--space-7); max-width: 760px; }
+.doc-body article { display: grid; gap: var(--space-3); scroll-margin-top: 84px; }
+.doc-body h3 { font-size: 1.25rem; }
+.doc-body p, .doc-body li { color: var(--muted-fg); }
+.doc-body b { color: var(--fg); font-weight: 600; }
+.doc-body ol { margin: 0; padding-left: 1.25rem; display: grid; gap: 6px; }
+.doc-code { border: 1px solid var(--border); border-radius: var(--radius-sm); max-height: none; }
+.doc-body table th { color: var(--fg); font-weight: 500; width: 45%; border-top: 1px solid var(--border); }
+.doc-body table tr:first-child th, .doc-body table tr:first-child td { border-top: 0; }
+@media (max-width: 760px) { .doc-grid { grid-template-columns: 1fr; } .doc-toc { position: static; display: flex; flex-wrap: wrap; } }
+
+.cta-card { text-align: center; padding: var(--space-7) var(--space-5); display: grid; gap: var(--space-3); }
+.cta-card h2 { font-size: clamp(1.375rem, 3vw, 1.75rem); }
+.cta-card .row { margin-top: var(--space-3); }
+.footer { padding: var(--space-6) 0 var(--space-7); border-top: 1px solid var(--border); }
+.footer .row { gap: var(--space-4); }

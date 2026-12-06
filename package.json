@@ -1,10 +1,17 @@
 {
   "name": "hostify",
   "version": "1.0.0",
-  "description": "Hostify - tạo trang HTML/CSS/JS tạm thời, sống 20 phút",
+  "description": "Hostify: host web tĩnh + serverless function từ GitHub, kèm playground 20 phút",
   "main": "index.js",
   "private": true,
-  "engines": { "node": ">=18" },
-  "scripts": { "start": "node index.js" },
-  "dependencies": { "express": "^4.21.2" }
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "quickjs-emscripten": "^0.32.0"
+  }
 }
