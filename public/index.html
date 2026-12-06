@@ -10,6 +10,8 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.css" integrity="sha384-gvLq/iOMNnPchdosgVym5huSVkKipHCQaqSw2Eg0V52Mzmlf169ZOsXcNc2cNu8x" crossorigin="anonymous">
+  <script src="/motion-init.js"></script>
 </head>
 <body>
   <a class="sr-only" href="#main">Bỏ qua tới nội dung</a>
@@ -31,10 +33,10 @@
     <section class="hero">
       <div class="wrap hero-top">
         <div>
-          <h1>Đẩy code lên.<br>Web chạy ngay.</h1>
+          <h1 data-reveal>Đẩy code lên.<br>Web chạy ngay.</h1>
           <div class="row hero-cta">
-            <a class="btn lg pill primary" href="/signup" data-auth="guest">Deploy ngay</a>
-            <a class="btn lg pill primary" href="/dashboard" data-auth="user" hidden>Vào dashboard</a>
+            <a class="btn lg pill primary" href="/signup" data-auth="guest" data-magnetic>Deploy ngay</a>
+            <a class="btn lg pill primary" href="/dashboard" data-auth="user" hidden data-magnetic>Vào dashboard</a>
             <a class="btn lg pill" href="/docs">Đọc tài liệu</a>
           </div>
         </div>
@@ -46,7 +48,7 @@
       </div>
 
       <div class="wrap">
-        <figure class="panel deploy-log" aria-label="Ví dụ một lần deploy">
+        <figure class="panel deploy-log" data-clip="up" data-parallax="-30" aria-label="Ví dụ một lần deploy">
           <div class="panel-head">
             <span class="mono small">my-app</span>
             <span class="muted small">main · a1b2c3d · “Thêm trang giới thiệu”</span>
@@ -65,9 +67,9 @@
 
     <section class="showcase" id="features" aria-labelledby="s1">
       <div class="wrap">
-        <h2 id="s1" class="big">Mỗi lần push<br>là một bản deploy.</h2>
+        <h2 id="s1" class="big" data-reveal>Mỗi lần push<br>là một bản deploy.</h2>
         <div class="showcase-grid">
-          <div class="panel">
+          <div class="panel" data-clip="left">
             <div class="panel-head"><span class="small">Deployments</span><span class="spacer"></span><span class="muted small">my-app</span></div>
             <ul class="deploys">
               <li><span class="badge ready">Sẵn sàng</span><span class="grow"><b>Thêm trang giới thiệu</b><span class="muted small">main · a1b2c3d</span></span><span class="tag">Production</span><span class="muted small mono">2 phút</span></li>
@@ -77,7 +79,7 @@
             </ul>
           </div>
           <div class="showcase-copy">
-            <p class="statement">Push lên nhánh chính là cập nhật production. <span class="muted">Nhánh khác có link xem trước riêng.</span></p>
+            <p class="statement" data-reveal data-delay="0.15">Push lên nhánh chính là cập nhật production. <span class="muted">Nhánh khác có link xem trước riêng.</span></p>
             <h3>Tính năng</h3>
             <ul class="feature-list">
               <li>Deploy từ GitHub, repo công khai hoặc private</li>
@@ -92,9 +94,9 @@
 
     <section class="showcase" aria-labelledby="s2">
       <div class="wrap">
-        <h2 id="s2" class="big">Backend nằm ngay<br>trong repo.</h2>
+        <h2 id="s2" class="big" data-reveal>Backend nằm ngay<br>trong repo.</h2>
         <div class="showcase-grid">
-          <div class="panel code-panel">
+          <div class="panel code-panel" data-clip="right">
             <pre class="tree" aria-label="Cây thư mục"><span class="dir">my-app/</span>
 ├─ index.html
 ├─ style.css
@@ -112,7 +114,7 @@ export default async (req) => {
 };</pre>
           </div>
           <div class="showcase-copy">
-            <p class="statement">Mỗi file trong <span class="mono">api/</span> thành một endpoint. <span class="muted">Chạy trong sandbox riêng, không cần server.</span></p>
+            <p class="statement" data-reveal data-delay="0.15">Mỗi file trong <span class="mono">api/</span> thành một endpoint. <span class="muted">Chạy trong sandbox riêng, không cần server.</span></p>
             <h3>Tính năng</h3>
             <ul class="feature-list">
               <li>Serverless function, tối đa 30 giây mỗi lượt</li>
@@ -127,7 +129,7 @@ export default async (req) => {
 
     <section class="showcase" aria-labelledby="s3">
       <div class="wrap">
-        <h2 id="s3" class="big">Có sẵn trong<br>mọi project.</h2>
+        <h2 id="s3" class="big" data-reveal>Có sẵn trong<br>mọi project.</h2>
         <div class="cards">
           <article class="panel card-feature">
             <h3>Subdomain HTTPS riêng</h3>
@@ -150,10 +152,10 @@ export default async (req) => {
 
     <section class="final-cta" aria-labelledby="c-h">
       <div class="wrap">
-        <h2 id="c-h" class="big">Web tiếp theo của bạn<br>chỉ cách một lần push.</h2>
+        <h2 id="c-h" class="big" data-reveal>Web tiếp theo của bạn<br>chỉ cách một lần push.</h2>
         <div class="row hero-cta">
-          <a class="btn lg pill primary" href="/signup" data-auth="guest">Deploy ngay</a>
-          <a class="btn lg pill primary" href="/dashboard" data-auth="user" hidden>Vào dashboard</a>
+          <a class="btn lg pill primary" href="/signup" data-auth="guest" data-magnetic>Deploy ngay</a>
+          <a class="btn lg pill primary" href="/dashboard" data-auth="user" hidden data-magnetic>Vào dashboard</a>
           <a class="btn lg pill" href="/docs">Đọc tài liệu</a>
         </div>
       </div>
@@ -175,5 +177,11 @@ export default async (req) => {
     </div>
   </footer>
   <script src="/landing.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js" integrity="sha384-z+kih++H4MusvnV4RVSUxpzFn/GVoeNl+dnM4RUkmy8lIBvvB4E1q9sINYhS9Bcj" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js" integrity="sha384-H2WL1iy/jKQQ7MTHU2hskZKNHTYWWD/KgKE1vCNnaWY8An2ESTh23KN/fTp8XS3j" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/Flip.min.js" integrity="sha384-xR88kf2b8M3o5d6ggk7esxOrWIOpcbo46xvxry4lyanM4R2V7ZMwCgrEwNOfsQt0" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/split-type@0.3.4/umd/index.min.js" integrity="sha384-wQImCCD/id1jPTwSloatzKlEpnEAQ5aH8H2Ud27FnNcJ1lf2+hB75ctoWnWxyD8X" crossorigin="anonymous"></script>
+  <script src="/motion.js"></script>
 </body>
 </html>
