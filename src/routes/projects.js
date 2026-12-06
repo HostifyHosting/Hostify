@@ -96,9 +96,10 @@ router.get('/projects/:slug', (req, res) => {
 router.patch('/projects/:slug', ah(async (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
   const b = req.body || {};
-  const repo = b.repo !== undefined ? projects.parseRepo(b.repo) : p.repo;
-  const branch = b.branch !== undefined ? projects.validateBranch(b.branch) : p.branch;
-  const rootDir = b.rootDir !== undefined ? projects.validateRootDir(b.rootDir) : p.root_dir;
+  const parsed = b.repo !== undefined ? projects.parseRepoUrl(b.repo) : { repo: p.repo };
+  const repo = parsed.repo;
+  const branch = projects.validateBranch(parsed.branch || (b.branch !== undefined ? b.branch : p.branch));
+  const rootDir = projects.validateRootDir(parsed.rootDir !== undefined ? parsed.rootDir : (b.rootDir !== undefined ? b.rootDir : p.root_dir));
   const autoDeploy = b.autoDeploy !== undefined ? (b.autoDeploy ? 1 : 0) : p.auto_deploy;
   run('UPDATE projects SET repo = ?, branch = ?, root_dir = ?, auto_deploy = ?, updated_at = ? WHERE id = ?', repo, branch, rootDir, autoDeploy, Date.now(), p.id);
   const updated = get('SELECT * FROM projects WHERE id = ?', p.id);

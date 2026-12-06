@@ -356,10 +356,18 @@
     const updateUrl = () => { urlPreview.textContent = 'Link: ' + (slug.value || 'ten-project') + '.' + (window.HOSTIFY_DOMAIN || 'hostify') ; };
     slug.addEventListener('input', () => { slug.value = slug.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+/, ''); updateUrl(); });
 
-    const repo = h('input', { id: 'repo', name: 'repo', type: 'text', placeholder: 'owner/ten-repo hoặc https://github.com/…', autocomplete: 'off', spellcheck: 'false', list: repos.repos.length ? 'repo-list' : null });
+    const repo = h('input', { id: 'repo', name: 'repo', type: 'text', placeholder: 'owner/ten-repo hoặc link GitHub (cả link thư mục con)', autocomplete: 'off', spellcheck: 'false', list: repos.repos.length ? 'repo-list' : null });
     const branch = h('input', { id: 'branch', name: 'branch', type: 'text', value: 'main', autocomplete: 'off', spellcheck: 'false' });
     const rootDir = h('input', { id: 'rootDir', name: 'rootDir', type: 'text', placeholder: '(để trống = gốc repo)', autocomplete: 'off', spellcheck: 'false' });
     repo.addEventListener('change', () => {
+      // Dán link .../tree/<nhánh>/<thư mục> → tự điền nhánh và thư mục gốc.
+      const m = repo.value.trim().match(/github\.com\/([^/]+\/[^/]+)\/(?:tree|blob)\/([^/?#]+)\/?([^?#]*)/i);
+      if (m) {
+        repo.value = m[1].replace(/\.git$/, '');
+        branch.value = decodeURIComponent(m[2]);
+        rootDir.value = decodeURIComponent(m[3].replace(/\/+$/, ''));
+        if (!slug.value && rootDir.value) { slug.value = rootDir.value.split('/').pop().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); updateUrl(); }
+      }
       const r = repos.repos.find((x) => x.fullName === repo.value.trim());
       if (r) branch.value = r.defaultBranch;
       if (!slug.value) { slug.value = (repo.value.split('/').pop() || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); updateUrl(); }

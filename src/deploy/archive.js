@@ -159,4 +159,108 @@ async function extract(buf, limits) {
   return { files: stripCommonRoot(col.files), bytes: col.bytes, meta: col.meta };
 }
 
-module.exports = { extract, cleanPath };
+
+/**
+ * Giải nén tarball GitHub theo luồng: tải tới đâu giải nén tới đó, chỉ giữ file nằm trong
+ * thư mục `rootDir` (nếu có). Nhờ vậy repo lớn vẫn deploy được một thư mục con nhỏ.
+ * Bỏ thư mục gốc kiểu "owner-repo-sha/" của GitHub.
+ * @param body  ReadableStream (fetch Response.body) của file .tar.gz
+ * @param opts {maxFiles, maxBytes, maxDownload, rootDir, onProgress}
+ */
+async function extractGithubStream(body, opts) {
+  const col = new Collector({ maxFiles: opts.maxFiles, maxBytes: opts.maxBytes });
+  const pre = opts.rootDir ? opts.rootDir.replace(/^\/+|\/+$/g, '') + '/' : '';
+  let downloaded = 0;
+  let scanned = 0;
+  let pending = Buffer.alloc(0);
+  let state = null; // { remaining, pad, keep, name, chunks, type }
+  let longName = null;
+  let pax = {};
+  let ended = false;
+
+  const finishEntry = () => {
+    const { type, keep, name, chunks } = state;
+    const data = Buffer.concat(chunks);
+    if (type === 'g') Object.assign(col.meta, parsePax(data));
+    else if (type === 'x') pax = parsePax(data);
+    else if (type === 'L') longName = data.toString('utf8').replace(/\0.*$/s, '');
+    else if (keep) col.add(name, data);
+    state = null;
+  };
+
+  const consume = () => {
+    for (;;) {
+      if (ended) return;
+      if (!state) {
+        if (pending.length < 512) return;
+        const h = pending.subarray(0, 512);
+        pending = pending.subarray(512);
+        if (h.every((b) => b === 0)) { ended = true; return; }
+        const size = parseOctal(h, 124, 12);
+        const type = String.fromCharCode(h[156] || 48);
+        let name = h.toString('utf8', 0, 100).replace(/\0.*$/s, '');
+        const prefix = h.toString('utf8', 345, 500).replace(/\0.*$/s, '');
+        if (prefix && h.toString('latin1', 257, 262) === 'ustar') name = prefix + '/' + name;
+        let keep = false;
+        let finalName = name;
+        if (type === '0' || type === '\0' || type === '7') {
+          finalName = pax.path || longName || name;
+          // Bỏ thư mục gốc "owner-repo-sha/".
+          const rel = finalName.replace(/^[^/]*\//, '');
+          if (!pre || rel.startsWith(pre)) { keep = true; finalName = rel.slice(pre.length); }
+          scanned++;
+        }
+        if (type !== 'x' && type !== 'g' && type !== 'L') { pax = {}; longName = null; }
+        const isMeta = type === 'x' || type === 'g' || type === 'L';
+        if (isMeta && size > 1024 * 1024) throw new HttpError(400, 'File tar bị hỏng.');
+        state = { remaining: size, pad: (512 - (size % 512)) % 512, keep: keep || isMeta, name: finalName, chunks: [], type };
+        if (size === 0) { state.remaining = 0; }
+      }
+      if (state.remaining > 0) {
+        if (!pending.length) return;
+        const take = Math.min(state.remaining, pending.length);
+        if (state.keep) state.chunks.push(Buffer.from(pending.subarray(0, take)));
+        pending = pending.subarray(take);
+        state.remaining -= take;
+        if (state.remaining > 0) return;
+      }
+      if (state.pad > 0) {
+        const take = Math.min(state.pad, pending.length);
+        pending = pending.subarray(take);
+        state.pad -= take;
+        if (state.pad > 0) return;
+      }
+      finishEntry();
+    }
+  };
+
+  const gunzip = zlib.createGunzip();
+  const done = new Promise((resolve, reject) => {
+    gunzip.on('data', (chunk) => {
+      try {
+        pending = pending.length ? Buffer.concat([pending, chunk]) : chunk;
+        consume();
+      } catch (e) { gunzip.destroy(e); }
+    });
+    gunzip.on('end', resolve);
+    gunzip.on('error', (e) => reject(e instanceof HttpError ? e : new HttpError(400, 'File nén từ GitHub bị hỏng.')));
+  });
+  try {
+    for await (const chunk of body) {
+      downloaded += chunk.length;
+      if (downloaded > opts.maxDownload) throw new HttpError(413, `Repo quá lớn để tải (tối đa ${Math.round(opts.maxDownload / 1048576)} MB sau khi nén).`);
+      if (!gunzip.write(chunk)) await new Promise((r) => gunzip.once('drain', r));
+      if (gunzip.destroyed) break;
+    }
+    gunzip.end();
+    await done;
+  } catch (e) {
+    gunzip.destroy();
+    done.catch(() => {});
+    throw e;
+  }
+  if (opts.onProgress) opts.onProgress({ downloaded, scanned });
+  return { files: col.files, bytes: col.bytes, meta: col.meta, downloaded, scanned };
+}
+
+module.exports = { extract, extractGithubStream, cleanPath };

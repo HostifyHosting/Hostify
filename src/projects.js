@@ -23,15 +23,35 @@ function validateSlug(slug) {
   return s;
 }
 
-/** "owner/repo", URL GitHub hoặc chuỗi rỗng. */
-function parseRepo(input) {
+/**
+ * Nhận "owner/repo", link github.com, hoặc link tới thư mục con
+ * (https://github.com/owner/repo/tree/<nhánh>/<thư mục>).
+ * Trả về { repo, branch?, rootDir? }.
+ */
+function parseRepoUrl(input) {
   let s = String(input || '').trim();
-  if (!s) return '';
-  s = s.replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
-  const m = s.match(/^([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100})$/);
-  if (!m) throw new HttpError(400, 'Repo GitHub phải có dạng owner/tên-repo hoặc link github.com.', 'repo');
-  return `${m[1]}/${m[2]}`;
+  if (!s) return { repo: '' };
+  s = s.replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
+  const parts = s.split('/');
+  const out = {};
+  // owner/repo/tree|blob/<nhánh>/<đường dẫn…>
+  if (parts.length >= 4 && (parts[2] === 'tree' || parts[2] === 'blob')) {
+    out.branch = decodeURIComponent(parts[3]);
+    let dir = parts.slice(4).map(decodeURIComponent).join('/');
+    if (parts[2] === 'blob') dir = dir.split('/').slice(0, -1).join('/'); // link tới file → lấy thư mục chứa file
+    if (dir) out.rootDir = dir;
+  } else if (parts.length > 2) {
+    throw new HttpError(400, 'Link GitHub chưa đúng. Dùng owner/repo hoặc link tới repo / thư mục (…/tree/nhánh/thư-mục).', 'repo');
+  }
+  const owner = parts[0];
+  const name = (parts[1] || '').replace(/\.git$/i, '');
+  if (!/^[A-Za-z0-9-]{1,39}$/.test(owner) || !/^[A-Za-z0-9._-]{1,100}$/.test(name)) {
+    throw new HttpError(400, 'Repo GitHub phải có dạng owner/tên-repo hoặc link github.com.', 'repo');
+  }
+  out.repo = `${owner}/${name}`;
+  return out;
 }
+const parseRepo = (input) => parseRepoUrl(input).repo;
 
 function validateBranch(b) {
   const s = String(b || 'main').trim();
@@ -62,12 +82,16 @@ function create(userId, { slug, repo, branch, rootDir }) {
   const count = get('SELECT COUNT(*) AS n FROM projects WHERE user_id = ?', userId).n;
   if (count >= config.maxProjectsPerUser) throw new HttpError(403, `Mỗi tài khoản có tối đa ${config.maxProjectsPerUser} project.`);
   if (get('SELECT 1 FROM projects WHERE slug = ?', s)) throw new HttpError(409, 'Tên project đã có người dùng.', 'slug');
+  const parsed = parseRepoUrl(repo);
+  // Link .../tree/<nhánh>/<thư mục> thì lấy nhánh + thư mục từ link.
+  if (parsed.branch) branch = parsed.branch;
+  if (parsed.rootDir) rootDir = parsed.rootDir;
   const id = newId(12);
   const now = Date.now();
   run(
     `INSERT INTO projects (id, user_id, slug, repo, branch, root_dir, webhook_secret, deploy_hook, created_at, updated_at)
      VALUES (?,?,?,?,?,?,?,?,?,?)`,
-    id, userId, s, parseRepo(repo), validateBranch(branch), validateRootDir(rootDir),
+    id, userId, s, parsed.repo, validateBranch(branch), validateRootDir(rootDir),
     crypto.randomBytes(24).toString('hex'), crypto.randomBytes(18).toString('base64url'), now, now,
   );
   return get('SELECT * FROM projects WHERE id = ?', id);
@@ -120,6 +144,6 @@ function publicProject(p, { full = false } = {}) {
 }
 
 module.exports = {
-  validateSlug, parseRepo, validateBranch, validateRootDir, create, bySlugForUser, remove, deleteAllOfUser,
+  validateSlug, parseRepo, parseRepoUrl, validateBranch, validateRootDir, create, bySlugForUser, remove, deleteAllOfUser,
   publicProject, projectUrl, deploymentPath, deploymentsDir,
 };

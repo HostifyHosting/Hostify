@@ -51,6 +51,8 @@ Object.assign(module.exports, {
   maxProjectsPerUser: num(process.env.MAX_PROJECTS_PER_USER, 5),
   maxDeployBytes: num(process.env.MAX_DEPLOY_MB, 50) * 1024 * 1024,
   maxDeployFiles: num(process.env.MAX_DEPLOY_FILES, 5000),
+  // Repo GitHub được tải tối đa bấy nhiêu (đã nén); chỉ phần trong thư mục gốc mới tính vào MAX_DEPLOY_MB.
+  maxRepoDownloadBytes: num(process.env.MAX_REPO_DOWNLOAD_MB, 500) * 1024 * 1024,
   keepDeployments: num(process.env.KEEP_DEPLOYMENTS, 10),
   fnTimeoutMs: num(process.env.FN_TIMEOUT_SECONDS, 10) * 1000,
   fnMaxTimeoutMs: num(process.env.FN_MAX_TIMEOUT_SECONDS, 30) * 1000,

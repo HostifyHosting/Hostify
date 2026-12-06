@@ -6,7 +6,7 @@ const path = require('path');
 const config = require('../config');
 const { get, all, run, newId, decrypt } = require('../db');
 const { HttpError } = require('../validate');
-const { extract } = require('./archive');
+const { extract, extractGithubStream } = require('./archive');
 const { deploymentPath, deploymentsDir } = require('../projects');
 const routing = require('./routing');
 
@@ -33,18 +33,6 @@ function githubToken(project) {
   try { return (owner && decrypt(owner.github_token)) || config.githubToken; } catch { return config.githubToken; }
 }
 
-/** Đọc body có giới hạn dung lượng. */
-async function readLimited(res, max) {
-  const chunks = [];
-  let total = 0;
-  for await (const chunk of res.body) {
-    total += chunk.length;
-    if (total > max) throw new HttpError(413, `Repo quá lớn (tối đa ${Math.round(max / 1048576)} MB sau khi nén).`);
-    chunks.push(Buffer.from(chunk));
-  }
-  return Buffer.concat(chunks);
-}
-
 const encRef = (r) => r.split('/').map(encodeURIComponent).join('/');
 
 async function fetchGithub(project, ref, log) {
@@ -55,12 +43,20 @@ async function fetchGithub(project, ref, log) {
   log(`Tải ${project.repo}@${ref}${token ? ' (có token GitHub)' : ''}…`);
   const headers = { 'user-agent': 'hostify', accept: 'application/vnd.github+json' };
   if (token) headers.authorization = `Bearer ${token}`;
-  const res = await fetch(url, { headers, signal: AbortSignal.timeout(120000) });
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(5 * 60 * 1000) });
   if (res.status === 404) {
     throw new HttpError(404, token ? 'Không thấy repo hoặc nhánh (kiểm tra tên, nhánh và quyền truy cập).' : 'Không thấy repo hoặc nhánh. Repo private cần liên kết GitHub trong phần Tài khoản.');
   }
   if (!res.ok) throw new HttpError(502, `GitHub trả lỗi ${res.status}.`);
-  return readLimited(res, config.maxDeployBytes);
+  const out = await extractGithubStream(res.body, {
+    maxFiles: config.maxDeployFiles,
+    maxBytes: config.maxDeployBytes,
+    maxDownload: config.maxRepoDownloadBytes,
+    rootDir: project.root_dir,
+  });
+  log(`Đã tải ${(out.downloaded / 1048576).toFixed(1)} MB, quét ${out.scanned} file${project.root_dir ? `, giữ ${out.files.size} file trong "${project.root_dir}/"` : ''}.`);
+  if (project.root_dir && !out.files.size) throw new HttpError(400, `Không có thư mục "${project.root_dir}" trong nhánh ${ref}.`);
+  return out;
 }
 
 async function commitMessage(project, sha) {
@@ -90,16 +86,13 @@ async function build(dep, project, input) {
   const tmp = dir + '.tmp';
   try {
     run("UPDATE deployments SET state = 'building' WHERE id = ?", dep.id);
-    let archive = input.archive;
-    if (dep.source === 'github') archive = await fetchGithub(project, dep.ref, log);
-    log(`Giải nén ${(archive.length / 1024).toFixed(0)} KB…`);
-    const { files: all0, meta } = await extract(archive, { maxFiles: config.maxDeployFiles, maxBytes: config.maxDeployBytes });
-
-    let files = all0;
-    if (project.root_dir && dep.source === 'github') {
-      const pre = project.root_dir + '/';
-      files = new Map([...all0].filter(([k]) => k.startsWith(pre)).map(([k, v]) => [k.slice(pre.length), v]));
-      log(`Dùng thư mục gốc "${project.root_dir}".`);
+    let files;
+    let meta;
+    if (dep.source === 'github') {
+      ({ files, meta } = await fetchGithub(project, dep.ref, log));
+    } else {
+      log(`Giải nén ${(input.archive.length / 1024).toFixed(0)} KB…`);
+      ({ files, meta } = await extract(input.archive, { maxFiles: config.maxDeployFiles, maxBytes: config.maxDeployBytes }));
     }
     if (!files.size) throw new HttpError(400, 'Không có file nào để deploy.');
 
