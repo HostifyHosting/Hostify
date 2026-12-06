@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff">
+  <title>Chính sách quyền riêng tư · Hostify</title>
+  <meta name="description" content="Hostify thu thập dữ liệu gì, dùng để làm gì và bạn có quyền gì.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <a class="sr-only" href="#main">Bỏ qua tới nội dung</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="Hostify, trang chủ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5v14H3zM16 3h5v14h-5zM8 10h8v4H8z"/></svg><span>Hostify</span></a>
+      <nav class="nav hide-sm" aria-label="Chính">
+        <a href="/#features">Tính năng</a>
+        <a href="/docs">Tài liệu</a>
+      </nav>
+      <div class="spacer"></div>
+      <a class="btn sm pill" href="/login" data-auth="guest">Đăng nhập</a>
+      <a class="btn sm pill primary" href="/signup" data-auth="guest">Đăng ký</a>
+      <a class="btn sm pill primary" href="/dashboard" data-auth="user" hidden>Dashboard</a>
+    </div>
+  </header>
+
+  <main id="main" class="wrap legal">
+    <article>
+      <header>
+        <h1>Chính sách quyền riêng tư</h1>
+        <p class="muted small">Cập nhật lần cuối: 6 tháng 12, 2026</p>
+      </header>
+      
+      <p>Chính sách này giải thích Hostify thu thập dữ liệu gì khi bạn dùng dịch vụ, dùng để làm gì và bạn có thể làm gì với dữ liệu của mình. Hostify chỉ thu thập những gì cần để vận hành dịch vụ.</p>
+
+      <h2>1. Dữ liệu chúng tôi lưu</h2>
+      <table>
+        <tbody>
+          <tr><th scope="row">Tài khoản</th><td>Email, tên hiển thị, mật khẩu đã băm bằng scrypt (không lưu mật khẩu gốc), thời điểm tạo tài khoản và thời điểm bạn đồng ý với điều khoản.</td></tr>
+          <tr><th scope="row">GitHub</th><td>Nếu bạn đăng nhập hoặc liên kết GitHub: ID, tên người dùng, email chính đã xác minh và token truy cập. Token được mã hoá AES-256-GCM.</td></tr>
+          <tr><th scope="row">Phiên đăng nhập</th><td>Mã phiên dạng băm SHA-256, trình duyệt (user agent), địa chỉ IP dạng băm và thời gian hoạt động gần nhất. Phiên hết hạn sau 30 ngày không dùng.</td></tr>
+          <tr><th scope="row">Project</th><td>Tên repo, file đã deploy, lịch sử deploy, biến môi trường (được mã hoá), dữ liệu KV và log mà function của bạn ghi ra (giữ 1.000 dòng gần nhất).</td></tr>
+          <tr><th scope="row">Địa chỉ IP</th><td>Dùng tạm trong bộ nhớ để giới hạn số lần đăng nhập, đăng ký và gọi function. Không lưu vào cơ sở dữ liệu, trừ dạng băm của phiên đăng nhập.</td></tr>
+        </tbody>
+      </table>
+
+      <h2>2. Mục đích sử dụng</h2>
+      <ul>
+        <li>Cho bạn đăng nhập, deploy và quản lý project.</li>
+        <li>Giữ dịch vụ an toàn: chống đăng nhập dò mật khẩu, chống lạm dụng, xử lý báo cáo vi phạm.</li>
+      </ul>
+      <p>Hostify không bán dữ liệu, không hiển thị quảng cáo và không dùng công cụ phân tích hay theo dõi của bên thứ ba.</p>
+
+      <h2>3. Cookie</h2>
+      <p>Hostify chỉ dùng hai cookie cần thiết: cookie phiên đăng nhập (HttpOnly, hiệu lực trên domain chính) và một cookie tạm 10 phút khi bạn đăng nhập bằng GitHub. Không có cookie quảng cáo hay theo dõi.</p>
+
+      <h2>4. Bên thứ ba</h2>
+      <ul>
+        <li><b>GitHub</b>: khi bạn đăng nhập bằng GitHub hoặc deploy từ repo, Hostify gọi API của GitHub bằng token của bạn.</li>
+        <li><b>Cloudflare</b>: mọi request tới Hostify đi qua Cloudflare để có HTTPS và chống tấn công.</li>
+        <li><b>Nhà cung cấp máy chủ</b>: dữ liệu được lưu trên máy chủ thuê của một nhà cung cấp hosting; họ không được phép dùng dữ liệu này cho mục đích khác.</li>
+        <li><b>Google Fonts</b>: trang Hostify tải phông chữ Inter từ Google, nên Google nhận được địa chỉ IP của trình duyệt bạn.</li>
+      </ul>
+
+      <h2>5. Người truy cập web của bạn</h2>
+      <p>Khi ai đó truy cập web host trên Hostify, request của họ được xử lý để trả về trang. Hostify không lưu nhật ký truy cập của người xem. Nếu function của bạn ghi dữ liệu của người xem vào log hay KV, bạn là bên chịu trách nhiệm về dữ liệu đó.</p>
+
+      <h2>6. Lưu giữ và xoá</h2>
+      <ul>
+        <li>Dữ liệu được giữ cho đến khi bạn xoá nó hoặc xoá tài khoản.</li>
+        <li>Mỗi project giữ 10 bản deploy gần nhất; bản cũ hơn tự động bị xoá.</li>
+        <li>Xoá tài khoản sẽ xoá vĩnh viễn thông tin tài khoản, project, bản deploy, KV và log. Bản sao lưu máy chủ (nếu có) được ghi đè theo chu kỳ.</li>
+      </ul>
+
+      <h2>7. Quyền của bạn</h2>
+      <ul>
+        <li>Xem và sửa tên, email, mật khẩu trong mục Tài khoản.</li>
+        <li>Xem các phiên đăng nhập và đăng xuất khỏi mọi thiết bị.</li>
+        <li>Gỡ liên kết GitHub. Bạn cũng có thể thu hồi quyền của Hostify trong cài đặt GitHub.</li>
+        <li>Xoá tài khoản và toàn bộ dữ liệu.</li>
+      </ul>
+
+      <h2>8. Thay đổi và liên hệ</h2>
+      <p>Khi chính sách thay đổi, ngày cập nhật ở đầu trang sẽ đổi theo; với thay đổi quan trọng, bạn sẽ được yêu cầu đồng ý lại khi đăng nhập. Mọi câu hỏi, hãy mở issue tại <a href="https://github.com/not2pixel/Hostify/issues" rel="noopener">github.com/not2pixel/Hostify</a>.</p>
+
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-cols">
+        <div><h2>Sản phẩm</h2><a href="/#features">Tính năng</a><a href="/docs">Tài liệu</a><a href="/docs#d-limits">Giới hạn</a></div>
+        <div><h2>Tài khoản</h2><a href="/login">Đăng nhập</a><a href="/signup">Đăng ký</a><a href="/dashboard">Dashboard</a></div>
+        <div><h2>Pháp lý</h2><a href="/terms">Điều khoản sử dụng</a><a href="/privacy">Chính sách quyền riêng tư</a><a href="https://github.com/not2pixel/Hostify/issues" rel="noopener">Báo cáo vi phạm</a></div>
+        <div><h2>Mã nguồn</h2><a href="https://github.com/not2pixel/Hostify" rel="noopener">GitHub</a></div>
+      </div>
+      <div class="footer-base">
+        <a class="brand" href="/" aria-label="Hostify, trang chủ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5v14H3zM16 3h5v14h-5zM8 10h8v4H8z"/></svg></a>
+        <span class="muted small">© 2026 Hostify. Dự án cá nhân, miễn phí.</span>
+      </div>
+    </div>
+  </footer>
+  <script src="/landing.js"></script>
+</body>
+</html>

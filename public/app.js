@@ -223,7 +223,7 @@
           navLink('/dashboard/account', 'Tài khoản', 'account'),
           me && me.admin ? navLink('/dashboard/admin', 'Quản trị', 'admin') : null),
         h('div', { class: 'spacer' }),
-        h('a', { class: 'btn sm ghost hide-sm', href: '/#docs' }, 'Hướng dẫn'),
+        h('a', { class: 'btn sm ghost hide-sm', href: '/docs' }, 'Tài liệu'),
         h('div', { class: 'menu' }, btn, pop),
       )),
       h('main', { id: 'main' }, content));
@@ -267,24 +267,38 @@
     github_email_exists: 'Email GitHub này đã có tài khoản Hostify. Hãy đăng nhập bằng mật khẩu rồi liên kết GitHub trong phần Tài khoản.',
     signup_off: 'Hiện không mở đăng ký.',
     disabled: 'Tài khoản đã bị khoá.',
+    terms: 'Bạn cần đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư để tiếp tục.',
   };
+  const TERMS_ERR = { field: 'terms', message: 'Hãy đánh dấu ô này để đồng ý với Điều khoản và Chính sách.' };
   function authView(mode, q) {
     const isSignup = mode === 'signup';
     const alert = h('div', { class: 'alert error form-alert', role: 'alert', hidden: !q.get('error') }, ERRORS[q.get('error')] || q.get('error') || '');
     const submit = h('button', { class: 'btn primary block lg', type: 'submit' }, isSignup ? 'Tạo tài khoản' : 'Đăng nhập');
     const pw = h('input', { name: 'password', type: 'password', required: true, autocomplete: isSignup ? 'new-password' : 'current-password', minlength: isSignup ? 8 : null });
     const show = h('label', { class: 'check small' }, h('input', { type: 'checkbox', onchange: (e) => { pw.type = e.target.checked ? 'text' : 'password'; } }), 'Hiện mật khẩu');
+    const terms = h('input', { type: 'checkbox', name: 'terms', required: true, 'aria-required': 'true' });
+    const ghBtn = h('button', { class: 'btn block lg', type: 'button', onclick: () => {
+      if (!terms.checked) return fieldError(form, TERMS_ERR);
+      location.href = '/auth/github?accept=1';
+    } }, icon('github'), 'Tiếp tục với GitHub');
     const form = h('form', { novalidate: true },
       alert,
       isSignup ? h('div', { class: 'field' }, h('label', { for: 'name' }, 'Tên hiển thị'), h('input', { id: 'name', name: 'name', type: 'text', autocomplete: 'name', maxlength: 60 })) : null,
       h('div', { class: 'field' }, h('label', { for: 'email' }, 'Email'), h('input', { id: 'email', name: 'email', type: 'email', required: true, autocomplete: 'email', inputmode: 'email', autofocus: true })),
       h('div', { class: 'field' }, h('label', { for: 'password' }, 'Mật khẩu'), (pw.id = 'password', pw), isSignup ? h('p', { class: 'hint' }, 'Ít nhất 8 ký tự.') : null, show),
+      h('div', { class: 'field terms-field' }, h('label', { class: 'check small' }, terms,
+        h('span', null, 'Tôi đã đọc và đồng ý với ', h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, 'Điều khoản sử dụng'), ' và ',
+          h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, 'Chính sách quyền riêng tư'), ' của Hostify.'))),
       h('div', { style: 'margin-top:24px' }, submit),
+      meta.github ? [h('div', { class: 'divider' }, 'hoặc'), ghBtn] : null,
     );
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       alert.hidden = true;
+      if (!terms.checked) return fieldError(form, TERMS_ERR);
       const data = Object.fromEntries(new FormData(form));
+      delete data.terms;
+      data.acceptTerms = true;
       busy(submit, true);
       try {
         const r = await api('POST', '/api/auth/' + (isSignup ? 'signup' : 'login'), data, { allow401: true });
@@ -300,7 +314,6 @@
           h('a', { class: 'brand', href: '/', 'aria-label': 'Hostify, trang chủ' }, logo()),
           h('h1', null, isSignup ? 'Tạo tài khoản Hostify' : 'Đăng nhập Hostify'),
           h('p', { class: 'muted' }, isSignup ? 'Deploy web tĩnh và serverless function từ GitHub.' : 'Chào mừng trở lại.')),
-        meta.github ? [h('a', { class: 'btn block lg', href: '/auth/github' }, icon('github'), 'Tiếp tục với GitHub'), h('div', { class: 'divider' }, 'hoặc dùng email')] : null,
         form,
         h('p', { class: 'muted small', style: 'text-align:center;margin-top:24px' },
           isSignup ? ['Đã có tài khoản? ', h('a', { href: '/login' }, 'Đăng nhập')]
@@ -603,7 +616,7 @@
         h('p', { class: 'small muted' }, 'Mỗi file trong ', h('code', null, 'api/'), ' là một endpoint. Ví dụ ', h('code', null, 'api/hello.js'), ' → ', h('code', null, '/api/hello'), '.'),
         h('pre', { class: 'log', style: 'border-radius:8px' }, "import { kv } from 'hostify';\n\nexport default async (req) => {\n  const n = await kv.incr('views');\n  return Response.json({ views: n });\n};"),
         h('p', { class: 'small muted' }, 'Giới hạn: ' + 'mỗi lần chạy tối đa 10 giây (đặt maxDuration trong hostify.json, tối đa 30 giây), 64 MB RAM.'),
-        h('a', { class: 'small', href: '/#docs' }, 'Đọc hướng dẫn đầy đủ')));
+        h('a', { class: 'small', href: '/docs' }, 'Đọc tài liệu đầy đủ')));
     const view = projectShell(p, '', h('div', { class: 'two-col' }, h('div', { class: 'stack' }, prodCard, h('section', { class: 'card' }, h('div', { class: 'card-body' }, actions)), recent), h('div', { class: 'stack' }, help)));
     if (deps.deployments.some((d) => d.state === 'queued' || d.state === 'building')) pollTimer = setInterval(render, 3000);
     return view;

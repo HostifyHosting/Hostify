@@ -89,6 +89,9 @@ const html = (file) => (req, res) => {
   res.set('Cache-Control', 'no-cache').type('html').send(pages[file]);
 };
 app.get('/', html('index.html'));
+app.get('/docs', html('docs.html'));
+app.get('/terms', html('terms.html'));
+app.get('/privacy', html('privacy.html'));
 app.get(['/login', '/signup', '/dashboard', '/dashboard/*'], html('app.html'));
 app.get('/healthz', (req, res) => res.json({ ok: true }));
 app.use(express.static(pub, {

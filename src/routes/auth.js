@@ -35,6 +35,7 @@ router.post('/signup', ah(async (req, res) => {
   const email = auth.validateEmail(req.body.email);
   const password = auth.validatePassword(req.body.password);
   const name = String(req.body.name || '').trim().slice(0, 60);
+  if (req.body.acceptTerms !== true) throw new HttpError(400, 'Bạn cần đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư.', 'terms');
   limited(signupLimiter, clientIp(req), res);
   if (get('SELECT 1 FROM users WHERE email = ?', email)) throw new HttpError(409, 'Email này đã có tài khoản. Hãy đăng nhập.', 'email');
   const user = auth.createUser({ email, name, passwordHash: await auth.hashPassword(password) });
@@ -50,6 +51,8 @@ router.post('/login', ah(async (req, res) => {
   const ok = await auth.verifyPassword(password, user && user.password_hash);
   if (!ok || !user) throw new HttpError(401, 'Email hoặc mật khẩu không đúng.');
   if (user.disabled) throw new HttpError(403, 'Tài khoản đã bị khoá.');
+  if (req.body.acceptTerms === true) auth.acceptTerms(user.id);
+  else if (user.terms_version !== auth.TERMS_VERSION) throw new HttpError(400, 'Bạn cần đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư.', 'terms');
   auth.createSession(req, res, user.id);
   res.json({ user: auth.publicUser(user) });
 }));
@@ -121,7 +124,9 @@ function origin(req) {
 
 oauth.get('/github', (req, res) => {
   if (!config.githubClientId) return res.redirect('/login?error=github_off');
-  const state = crypto.randomBytes(16).toString('base64url');
+  const accepted = req.query.accept === '1';
+  if (!req.user && !accepted) return res.redirect('/login?error=terms');
+  const state = crypto.randomBytes(16).toString('base64url') + (accepted ? '.t' : '');
   const secure = origin(req).startsWith('https:') ? '; Secure' : '';
   res.append('Set-Cookie', `${STATE_COOKIE}=${state}; Path=/auth; HttpOnly; SameSite=Lax; Max-Age=600${secure}`);
   const u = new URL('https://github.com/login/oauth/authorize');
@@ -178,10 +183,12 @@ oauth.get('/github/callback', ah(async (req, res) => {
     return res.redirect('/dashboard/account?linked=github');
   }
 
+  if (!state.endsWith('.t')) return res.redirect('/login?error=terms');
   let user = get('SELECT * FROM users WHERE github_id = ?', profile.id);
   if (user) {
     if (user.disabled) return res.redirect('/login?error=disabled');
     run('UPDATE users SET github_login = ?, github_token = ? WHERE id = ?', profile.login, token, user.id);
+    auth.acceptTerms(user.id);
   } else {
     if (!config.allowSignup) return res.redirect('/login?error=signup_off');
     let email = null;

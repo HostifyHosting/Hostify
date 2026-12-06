@@ -142,18 +142,26 @@ function sessionsOf(userId, currentHash) {
     .map((s) => ({ id: s.token_hash.slice(0, 16), current: s.token_hash === currentHash, createdAt: s.created_at, lastSeen: s.last_seen, userAgent: s.user_agent }));
 }
 
+// Phiên bản Điều khoản + Chính sách hiện hành. Đổi giá trị này khi sửa nội dung, người dùng sẽ phải đồng ý lại.
+const TERMS_VERSION = '2026-12-06';
+
 function createUser({ email, name, passwordHash, githubId, githubLogin, githubToken }) {
   const id = newId(12);
+  const now = Date.now();
   run(
-    'INSERT INTO users (id, email, name, password_hash, github_id, github_login, github_token, created_at) VALUES (?,?,?,?,?,?,?,?)',
-    id, email || null, name || '', passwordHash || null, githubId || null, githubLogin || null, githubToken || null, Date.now(),
+    'INSERT INTO users (id, email, name, password_hash, github_id, github_login, github_token, created_at, terms_version, terms_accepted_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    id, email || null, name || '', passwordHash || null, githubId || null, githubLogin || null, githubToken || null, now, TERMS_VERSION, now,
   );
   return get('SELECT * FROM users WHERE id = ?', id);
+}
+
+function acceptTerms(userId) {
+  run('UPDATE users SET terms_version = ?, terms_accepted_at = ? WHERE id = ?', TERMS_VERSION, Date.now(), userId);
 }
 
 setInterval(() => run('DELETE FROM sessions WHERE expires_at < ?', Date.now()), 3600 * 1000).unref();
 
 module.exports = {
   hashPassword, verifyPassword, validateEmail, validatePassword, publicUser, isAdmin,
-  createSession, destroySession, loadUser, requireUser, requireAdmin, csrf, sessionsOf, createUser,
+  createSession, destroySession, loadUser, requireUser, requireAdmin, csrf, sessionsOf, createUser, acceptTerms, TERMS_VERSION,
 };

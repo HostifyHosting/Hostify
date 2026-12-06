@@ -69,6 +69,35 @@
     --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / .5), 0 4px 6px -4px rgb(0 0 0 / .5);
   }
 }
+/* Trang marketing luôn tối (giống vercel.com). */
+:root.dark {
+  color-scheme: dark;
+  --bg: #09090b;
+  --fg: #fafafa;
+  --card: #09090b;
+  --card-fg: #fafafa;
+  --muted: #18181b;     /* zinc-900 */
+  --subtle: #0f0f11;
+  --muted-fg: #a1a1aa;  /* zinc-400, 7.8:1 */
+  --border: #27272a;    /* zinc-800 */
+  --border-strong: #3f3f46;
+  --primary: #fafafa;
+  --primary-hover: #d4d4d8;
+  --on-primary: #09090b;
+  --ring: #fafafa;
+  --destructive: #f87171;
+  --destructive-bg: #2a0e0e;
+  --success: #4ade80;
+  --success-bg: #052e16;
+  --warning: #fbbf24;
+  --warning-bg: #2b1903;
+  --code-bg: #0f0f11;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / .4);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / .5), 0 4px 6px -4px rgb(0 0 0 / .5);
+  --bg: #000000;
+  --card: #0a0a0a;
+}
+
 @media (prefers-contrast: more) {
   :root { --border: var(--border-strong); --muted-fg: var(--fg); }
 }
@@ -127,6 +156,7 @@ code { background: var(--muted); border-radius: 4px; padding: 1px 5px; overflow-
 .btn.sm { min-height: 32px; padding: 0 12px; }
 .btn.lg { min-height: 44px; padding: 0 20px; font-size: .9375rem; }
 .btn.block { width: 100%; }
+.btn.pill { border-radius: 999px; }
 .btn[disabled], .btn[aria-busy="true"] { opacity: .5; cursor: not-allowed; pointer-events: none; }
 .btn .spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
 @media (pointer: coarse) { .btn { min-height: 44px; } .btn.sm { min-height: 40px; } }
@@ -153,6 +183,8 @@ input[aria-invalid="true"] { border-color: var(--destructive); }
 .input-group > .addon { display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--border); border-left: 0; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--subtle); color: var(--muted-fg); font-size: .875rem; white-space: nowrap; }
 .check { display: flex; gap: var(--space-2); align-items: flex-start; font-weight: 400; font-size: .9375rem; cursor: pointer; }
 .check input { width: 16px; height: 16px; margin-top: 3px; accent-color: var(--primary); }
+.terms-field { margin-top: var(--space-5); }
+.terms-field .check { line-height: 1.5; }
 .form-actions { display: flex; gap: var(--space-2); justify-content: flex-end; margin-top: var(--space-5); flex-wrap: wrap; }
 
 /* ---------- Surfaces ---------- */

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff">
+  <title>Tài liệu · Hostify</title>
+  <meta name="description" content="Cách deploy web tĩnh, viết serverless function, dùng KV và cấu hình hostify.json trên Hostify.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <a class="sr-only" href="#main">Bỏ qua tới nội dung</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="Hostify, trang chủ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5v14H3zM16 3h5v14h-5zM8 10h8v4H8z"/></svg><span>Hostify</span></a>
+      <nav class="nav hide-sm" aria-label="Chính">
+        <a href="/#features">Tính năng</a>
+        <a href="/docs" aria-current="page">Tài liệu</a>
+      </nav>
+      <div class="spacer"></div>
+      <a class="btn sm pill" href="/login" data-auth="guest">Đăng nhập</a>
+      <a class="btn sm pill primary" href="/signup" data-auth="guest">Đăng ký</a>
+      <a class="btn sm pill primary" href="/dashboard" data-auth="user" hidden>Dashboard</a>
+    </div>
+  </header>
+
+  <main id="main" class="wrap doc-page">
+    <header class="doc-head">
+      <h1>Tài liệu</h1>
+      <p class="muted">Mọi thứ cần biết để đưa một web lên Hostify.</p>
+    </header>
+    <div class="doc-grid">
+          <nav class="doc-toc" aria-label="Mục lục hướng dẫn">
+            <a href="#d-start">Bắt đầu</a>
+            <a href="#d-fn">Serverless function</a>
+            <a href="#d-kv">KV</a>
+            <a href="#d-env">Biến môi trường</a>
+            <a href="#d-config">hostify.json</a>
+            <a href="#d-limits">Giới hạn</a>
+          </nav>
+          <div class="doc-body">
+            <article id="d-start">
+              <h3>Bắt đầu</h3>
+              <ol>
+                <li>Tạo tài khoản, bấm <b>Project mới</b>.</li>
+                <li>Nhập repo GitHub (vd <code>owner/my-site</code>) và nhánh, hoặc kéo thả thư mục.</li>
+                <li>Hostify tải mã, kiểm tra cú pháp function và cho bạn link <code>ten-project.<span class="dom">hostify.ccwu.cc</span></code>.</li>
+              </ol>
+              <p>Không có bước build: file nào trong repo thì phục vụ đúng file đó. Dự án React/Vue hãy build sẵn rồi commit thư mục <code>dist/</code>, đặt <code>"outputDirectory": "dist"</code>.</p>
+            </article>
+            <article id="d-fn">
+              <h3>Serverless function</h3>
+              <p>File <code>api/hello.js</code> → <code>/api/hello</code>. <code>api/users/[id].js</code> → <code>/api/users/42</code> (tham số trong <code>req.params.id</code>). <code>api/[...path].js</code> bắt mọi đường dẫn con. File hoặc thư mục bắt đầu bằng <code>_</code> không thành endpoint, dùng làm thư viện.</p>
+<pre class="log doc-code">// Kiểu Web (Request → Response)
+export default async function (req) {
+  const url = new URL(req.url);
+  const name = url.searchParams.get('name') ?? 'bạn';
+  return Response.json({ hello: name });
+}
+
+// Hoặc theo method
+export async function POST(req) {
+  const body = await req.json();
+  return new Response('OK', { status: 201 });
+}</pre>
+<pre class="log doc-code">// Kiểu Express / Vercel (req, res), dùng được CommonJS
+module.exports = (req, res) => {
+  res.status(200).json({ query: req.query, body: req.body });
+};</pre>
+              <p>Có sẵn: <code>fetch</code>, <code>Response</code>, <code>Request</code>, <code>Headers</code>, <code>URL</code>, <code>URLSearchParams</code>, <code>TextEncoder</code>, <code>crypto.randomUUID()</code>, <code>crypto.hash('sha256', data)</code>, <code>crypto.hmac(...)</code>, <code>atob/btoa</code>, <code>setTimeout</code>, <code>console</code>. Import được file khác trong project và JSON. Function chạy trong sandbox WebAssembly nên <b>không có</b> <code>fs</code>, <code>child_process</code> hay package npm.</p>
+            </article>
+            <article id="d-kv">
+              <h3>KV</h3>
+<pre class="log doc-code">import { kv } from 'hostify';
+
+await kv.set('user:1', { name: 'An' });          // lưu JSON bất kỳ
+await kv.set('otp:1', '123456', { ttl: 300 });     // tự xoá sau 300 giây
+const user = await kv.get('user:1');                // null nếu không có
+const n = await kv.incr('views');                   // tăng số đếm
+const { keys, cursor } = await kv.list({ prefix: 'user:' });
+await kv.delete('user:1');</pre>
+              <p>Mỗi project có 10 MB, mỗi giá trị tối đa 256 KB. Xem và sửa dữ liệu ở tab <b>KV</b> trong dashboard.</p>
+            </article>
+            <article id="d-env">
+              <h3>Biến môi trường</h3>
+              <p>Thêm ở tab <b>Biến môi trường</b>, đọc bằng <code>process.env.TEN</code> hoặc <code>import { env } from 'hostify'</code>. Thay đổi có hiệu lực ngay, không cần deploy lại. Hostify tự thêm <code>HOSTIFY_URL</code>, <code>HOSTIFY_PROJECT</code>, <code>HOSTIFY_DEPLOYMENT_ID</code>.</p>
+            </article>
+            <article id="d-config">
+              <h3>hostify.json (tuỳ chọn)</h3>
+<pre class="log doc-code">{
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "spa": true,
+  "maxDuration": 20,
+  "redirects": [{ "source": "/blog/:slug", "destination": "/posts/:slug" }],
+  "rewrites":  [{ "source": "/app/(.*)", "destination": "/app.html" }],
+  "headers":   [{ "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }]
+}</pre>
+              <p><code>spa: true</code> trả <code>index.html</code> cho mọi đường dẫn không có file, hợp với React Router. Có <code>404.html</code> thì dùng làm trang lỗi. Nếu repo đã có <code>vercel.json</code>, Hostify đọc các trường tương tự ở trên.</p>
+            </article>
+            <article id="d-limits">
+              <h3>Giới hạn</h3>
+              <div class="table-wrap">
+                <table>
+                  <tbody>
+                    <tr><th scope="row">Project mỗi tài khoản</th><td>5</td></tr>
+                    <tr><th scope="row">Dung lượng mỗi deploy</th><td>50 MB, 5.000 file</td></tr>
+                    <tr><th scope="row">Thời gian chạy function</th><td>10 giây (tối đa 30 giây với <code>maxDuration</code>)</td></tr>
+                    <tr><th scope="row">Bộ nhớ function</th><td>64 MB</td></tr>
+                    <tr><th scope="row">Body request / fetch ra ngoài</th><td>1 MB / 5 MB, tối đa 20 lần fetch mỗi lượt</td></tr>
+                    <tr><th scope="row">KV</th><td>10 MB mỗi project</td></tr>
+                    <tr><th scope="row">Lượt gọi function</th><td>120 lượt/phút mỗi IP</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-cols">
+        <div><h2>Sản phẩm</h2><a href="/#features">Tính năng</a><a href="/docs">Tài liệu</a><a href="/docs#d-limits">Giới hạn</a></div>
+        <div><h2>Tài khoản</h2><a href="/login">Đăng nhập</a><a href="/signup">Đăng ký</a><a href="/dashboard">Dashboard</a></div>
+        <div><h2>Pháp lý</h2><a href="/terms">Điều khoản sử dụng</a><a href="/privacy">Chính sách quyền riêng tư</a><a href="https://github.com/not2pixel/Hostify/issues" rel="noopener">Báo cáo vi phạm</a></div>
+        <div><h2>Mã nguồn</h2><a href="https://github.com/not2pixel/Hostify" rel="noopener">GitHub</a></div>
+      </div>
+      <div class="footer-base">
+        <a class="brand" href="/" aria-label="Hostify, trang chủ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5v14H3zM16 3h5v14h-5zM8 10h8v4H8z"/></svg></a>
+        <span class="muted small">© 2026 Hostify. Dự án cá nhân, miễn phí.</span>
+      </div>
+    </div>
+  </footer>
+  <script src="/landing.js"></script>
+</body>
+</html>

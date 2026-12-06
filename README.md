@@ -164,6 +164,12 @@ Trong sandbox **không có** `fs`, `child_process` và package npm.
 - Webhook GitHub được xác thực bằng chữ ký HMAC-SHA256.
 - Token GitHub và biến môi trường được mã hoá AES-256-GCM khi lưu.
 
+## Trang công khai và điều khoản
+
+- `/` trang giới thiệu, `/docs` tài liệu, `/terms` Điều khoản sử dụng, `/privacy` Chính sách quyền riêng tư.
+- Đăng ký, đăng nhập (kể cả bằng GitHub) đều phải đánh dấu đồng ý với Điều khoản và Chính sách. Máy chủ lưu phiên bản đã đồng ý trong cột `users.terms_version`.
+- Khi sửa nội dung `terms.html` hoặc `privacy.html`, đổi `TERMS_VERSION` trong `src/auth.js`: người dùng sẽ phải đồng ý lại ở lần đăng nhập sau.
+
 ## Giao diện
 
 Thiết kế theo skill [baseline-ui](https://github.com/ibelick/skills) (bộ [UI Skills](https://github.com/ibelick/ui-skills)):

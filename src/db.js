@@ -102,6 +102,11 @@ CREATE TABLE IF NOT EXISTS fn_logs (
 CREATE INDEX IF NOT EXISTS fn_logs_project ON fn_logs(project_id, id);
 `);
 
+// Thêm cột cho DB tạo từ bản cũ.
+const userCols = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+if (!userCols.has('terms_version')) db.exec('ALTER TABLE users ADD COLUMN terms_version TEXT');
+if (!userCols.has('terms_accepted_at')) db.exec('ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER');
+
 /** Câu lệnh đã chuẩn bị, cache theo SQL. */
 const cache = new Map();
 function stmt(sql) {
