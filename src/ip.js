@@ -1,7 +1,7 @@
 'use strict';
 const config = require('./config');
 
-/** IP thật của client. Chỉ tin header của proxy khi TRUST_PROXY được bật. */
+/** The real client IP. Proxy headers are trusted only when TRUST_PROXY is set. */
 function clientIp(req) {
   if (config.trustProxy === 'cloudflare') {
     const cf = req.headers['cf-connecting-ip'];
@@ -10,7 +10,7 @@ function clientIp(req) {
   return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
-/** Bộ giới hạn tần suất đơn giản trong RAM (cửa sổ trượt). */
+/** Simple in-memory rate limiter (sliding window). */
 function createLimiter({ limit, windowMs }) {
   const hits = new Map(); // key -> timestamps[]
   setInterval(() => {
@@ -23,7 +23,7 @@ function createLimiter({ limit, windowMs }) {
   }, 60 * 1000).unref();
 
   return {
-    /** Trả về số giây phải chờ nếu vượt giới hạn, 0 nếu được phép (và ghi nhận lượt). */
+    /** Returns seconds to wait if over the limit, or 0 if allowed (and records the hit). */
     hit(key) {
       const now = Date.now();
       const arr = (hits.get(key) || []).filter((t) => t > now - windowMs);
@@ -38,14 +38,14 @@ function createLimiter({ limit, windowMs }) {
   };
 }
 
-/** Middleware Express giới hạn chung theo IP. */
+/** Express middleware: generic per-IP rate limit. */
 function rateLimit(opts) {
   const limiter = createLimiter(opts);
   return (req, res, next) => {
     const wait = limiter.hit(clientIp(req));
     if (wait) {
       res.set('Retry-After', String(wait));
-      return res.status(429).json({ error: `Quá nhiều yêu cầu, thử lại sau ${wait} giây.` });
+      return res.status(429).json({ error: `Too many requests. Try again in ${wait} s.` });
     }
     next();
   };

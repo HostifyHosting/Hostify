@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="vi" class="dark">
+<html lang="en" class="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#000000">
-  <title>Hostify · Đẩy code lên, web chạy ngay</title>
-  <meta name="description" content="Host web tĩnh, React, Vite và serverless function từ GitHub. Tự build, có KV lưu dữ liệu, miễn phí.">
+  <title>Hostify · Push code. Go live.</title>
+  <meta name="description" content="Host static sites, React, Vite and serverless functions from GitHub. Automatic builds, built-in KV storage, free.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/site.css">
@@ -14,17 +14,17 @@
   <script src="/motion-init.js"></script>
 </head>
 <body>
-  <a class="sr-only" href="#main">Bỏ qua tới nội dung</a>
+  <a class="sr-only" href="#main">Skip to content</a>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="/" aria-label="Hostify, trang chủ"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#000"/><path fill="#fff" d="M7.9 11.5h4.5v12.6H7.9zM19.6 7.9h4.5v12.6h-4.5zM12.4 14.2h7.2v3.6h-7.2z"/></svg><span>Hostify</span></a>
-      <nav class="nav hide-sm" aria-label="Chính">
-        <a href="/#features">Tính năng</a>
-        <a href="/docs">Tài liệu</a>
+      <a class="brand" href="/" aria-label="Hostify home"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#000"/><path fill="#fff" d="M7.9 11.5h4.5v12.6H7.9zM19.6 7.9h4.5v12.6h-4.5zM12.4 14.2h7.2v3.6h-7.2z"/></svg><span>Hostify</span></a>
+      <nav class="nav hide-sm" aria-label="Main">
+        <a href="/#features">Features</a>
+        <a href="/docs">Docs</a>
       </nav>
       <div class="spacer"></div>
-      <a class="btn sm pill" href="/login" data-auth="guest">Đăng nhập</a>
-      <a class="btn sm pill primary" href="/signup" data-auth="guest">Đăng ký</a>
+      <a class="btn sm pill" href="/login" data-auth="guest">Sign in</a>
+      <a class="btn sm pill primary" href="/signup" data-auth="guest">Sign up</a>
       <a class="btn sm pill primary" href="/dashboard" data-auth="user" hidden>Dashboard</a>
     </div>
   </header>
@@ -33,34 +33,34 @@
     <section class="hero">
       <div class="wrap hero-top">
         <div>
-          <h1 data-reveal>Đẩy code lên.<br>Web chạy ngay.</h1>
+          <h1 data-reveal>Push your code.<br>It's live.</h1>
           <div class="row hero-cta">
-            <a class="btn lg pill primary" href="/signup" data-auth="guest" data-magnetic>Deploy ngay</a>
-            <a class="btn lg pill primary" href="/dashboard" data-auth="user" hidden data-magnetic>Vào dashboard</a>
-            <a class="btn lg pill" href="/docs">Đọc tài liệu</a>
+            <a class="btn lg pill primary" href="/signup" data-auth="guest" data-magnetic>Start deploying</a>
+            <a class="btn lg pill primary" href="/dashboard" data-auth="user" hidden data-magnetic>Open dashboard</a>
+            <a class="btn lg pill" href="/docs">Read the docs</a>
           </div>
           <ul class="hero-points">
-            <li>React, Vite, Vue tự build</li>
-            <li>Serverless function trong <span class="mono">api/</span></li>
-            <li>KV lưu dữ liệu có sẵn</li>
+            <li>React, Vite and Vue built for you</li>
+            <li>Serverless functions in <span class="mono">api/</span></li>
+            <li>Built-in KV storage</li>
           </ul>
         </div>
         <div class="stack3d" data-stack3d aria-hidden="true"></div>
       </div>
 
       <div class="wrap">
-        <figure class="panel deploy-log" data-clip="up" data-parallax="-30" aria-label="Ví dụ một lần deploy">
+        <figure class="panel deploy-log" data-clip="up" data-parallax="-30" aria-label="Example deployment">
           <div class="panel-head">
             <span class="mono small">my-app</span>
-            <span class="muted small">main · a1b2c3d · “Thêm trang giới thiệu”</span>
+            <span class="muted small">main · a1b2c3d · “Add about page”</span>
             <span class="spacer"></span>
-            <span class="badge ready">Sẵn sàng</span>
+            <span class="badge ready">Ready</span>
           </div>
           <ol class="log-steps">
-            <li><span class="tick" aria-hidden="true"></span><span>Tải mã từ GitHub</span><span class="mono muted">0.8s</span></li>
-            <li><span class="tick" aria-hidden="true"></span><span>Kiểm tra 2 function trong <span class="mono">api/</span></span><span class="mono muted">0.3s</span></li>
-            <li><span class="tick" aria-hidden="true"></span><span>Phân phối 14 file</span><span class="mono muted">0.4s</span></li>
-            <li class="done"><span class="tick" aria-hidden="true"></span><span>Đã lên mạng tại <span class="mono">my-app.<span class="dom">hostify.ccwu.cc</span></span></span><span class="mono">1.5s</span></li>
+            <li><span class="tick" aria-hidden="true"></span><span>Fetch code from GitHub</span><span class="mono muted">0.8s</span></li>
+            <li><span class="tick" aria-hidden="true"></span><span>Check 2 functions in <span class="mono">api/</span></span><span class="mono muted">0.3s</span></li>
+            <li><span class="tick" aria-hidden="true"></span><span>Publish 14 files</span><span class="mono muted">0.4s</span></li>
+            <li class="done"><span class="tick" aria-hidden="true"></span><span>Live at <span class="mono">my-app.<span class="dom">hostify.ccwu.cc</span></span></span><span class="mono">1.5s</span></li>
           </ol>
         </figure>
       </div>
@@ -68,25 +68,25 @@
 
     <section class="showcase" id="features" aria-labelledby="s1">
       <div class="wrap">
-        <h2 id="s1" class="big" data-reveal>Mỗi lần push<br>là một bản deploy.</h2>
+        <h2 id="s1" class="big" data-reveal>Every push<br>is a deployment.</h2>
         <div class="showcase-grid">
           <div class="panel" data-clip="left">
             <div class="panel-head"><span class="small">Deployments</span><span class="spacer"></span><span class="muted small">my-app</span></div>
             <ul class="deploys">
-              <li><span class="badge ready">Sẵn sàng</span><span class="grow"><b>Thêm trang giới thiệu</b><span class="muted small">main · a1b2c3d</span></span><span class="tag">Production</span><span class="muted small mono">2 phút</span></li>
-              <li><span class="badge ready">Sẵn sàng</span><span class="grow"><b>Đổi màu nút đăng ký</b><span class="muted small">feature/cta · 9f8e7d6</span></span><span class="tag subtle">Preview</span><span class="muted small mono">1 giờ</span></li>
-              <li><span class="badge ready">Sẵn sàng</span><span class="grow"><b>Sửa lỗi form liên hệ</b><span class="muted small">main · 4c5d6e7</span></span><span class="muted small">Bản cũ</span><span class="muted small mono">hôm qua</span></li>
-              <li><span class="badge error">Lỗi</span><span class="grow"><b>Thử API thời tiết</b><span class="muted small">exp/weather · 1a2b3c4</span></span><span class="muted small">Lỗi cú pháp</span><span class="muted small mono">2 ngày</span></li>
+              <li><span class="badge ready">Ready</span><span class="grow"><b>Add about page</b><span class="muted small">main · a1b2c3d</span></span><span class="tag">Production</span><span class="muted small mono">2m</span></li>
+              <li><span class="badge ready">Ready</span><span class="grow"><b>Change signup button color</b><span class="muted small">feature/cta · 9f8e7d6</span></span><span class="tag subtle">Preview</span><span class="muted small mono">1h</span></li>
+              <li><span class="badge ready">Ready</span><span class="grow"><b>Fix contact form</b><span class="muted small">main · 4c5d6e7</span></span><span class="muted small">Previous</span><span class="muted small mono">yesterday</span></li>
+              <li><span class="badge error">Error</span><span class="grow"><b>Try weather API</b><span class="muted small">exp/weather · 1a2b3c4</span></span><span class="muted small">Syntax error</span><span class="muted small mono">2d</span></li>
             </ul>
           </div>
           <div class="showcase-copy">
-            <p class="statement" data-reveal data-delay="0.15">Push lên nhánh chính là cập nhật production. <span class="muted">Nhánh khác có link xem trước riêng.</span></p>
-            <h3>Tính năng</h3>
+            <p class="statement" data-reveal data-delay="0.15">Push to main and production updates. <span class="muted">Every other branch gets its own preview link.</span></p>
+            <h3>Features</h3>
             <ul class="feature-list">
-              <li>Deploy từ GitHub, repo công khai hoặc private</li>
-              <li>Link xem trước cho mỗi bản deploy</li>
-              <li>Quay lại bản cũ bằng một nút</li>
-              <li>Kéo thả thư mục hoặc file .zip</li>
+              <li>Deploy from public or private GitHub repos</li>
+              <li>A preview link for every deployment</li>
+              <li>One-click rollback</li>
+              <li>Drag and drop a folder or .zip</li>
             </ul>
           </div>
         </div>
@@ -95,10 +95,10 @@
 
     <section class="showcase" aria-labelledby="s2">
       <div class="wrap">
-        <h2 id="s2" class="big" data-reveal>Backend nằm ngay<br>trong repo.</h2>
+        <h2 id="s2" class="big" data-reveal>Your backend lives<br>in your repo.</h2>
         <div class="showcase-grid">
           <div class="panel code-panel" data-clip="right">
-            <pre class="tree" aria-label="Cây thư mục"><span class="dir">my-app/</span>
+            <pre class="tree" aria-label="Folder tree"><span class="dir">my-app/</span>
 ├─ index.html
 ├─ style.css
 ├─ <span class="dir">api/</span>
@@ -106,7 +106,7 @@
 │  └─ <span class="dir">users/</span>
 │     └─ [id].js   <span class="route">/api/users/:id</span>
 └─ hostify.json</pre>
-            <pre class="code" aria-label="Mã api/hello.js"><span class="c">// api/hello.js</span>
+            <pre class="code" aria-label="api/hello.js source"><span class="c">// api/hello.js</span>
 import { kv } from 'hostify';
 
 export default async (req) => {
@@ -115,13 +115,13 @@ export default async (req) => {
 };</pre>
           </div>
           <div class="showcase-copy">
-            <p class="statement" data-reveal data-delay="0.15">Mỗi file trong <span class="mono">api/</span> thành một endpoint. <span class="muted">Chạy trong sandbox riêng, không cần server.</span></p>
-            <h3>Tính năng</h3>
+            <p class="statement" data-reveal data-delay="0.15">Every file in <span class="mono">api/</span> becomes an endpoint. <span class="muted">Each runs in its own sandbox, no server to manage.</span></p>
+            <h3>Features</h3>
             <ul class="feature-list">
-              <li>Serverless function, tối đa 30 giây mỗi lượt</li>
-              <li>KV có TTL, bộ đếm và liệt kê theo tiền tố</li>
-              <li>Biến môi trường được mã hoá khi lưu</li>
-              <li>Log của từng lượt gọi trong dashboard</li>
+              <li>Serverless functions, up to 120 s per call</li>
+              <li>KV with TTLs, counters and prefix listing</li>
+              <li>Environment variables encrypted at rest</li>
+              <li>Per-invocation logs in the dashboard</li>
             </ul>
           </div>
         </div>
@@ -130,22 +130,22 @@ export default async (req) => {
 
     <section class="showcase" aria-labelledby="s3">
       <div class="wrap">
-        <h2 id="s3" class="big" data-reveal>Có sẵn trong<br>mọi project.</h2>
+        <h2 id="s3" class="big" data-reveal>Included in<br>every project.</h2>
         <div class="cards">
           <article class="panel card-feature" data-tilt>
-            <h3>Subdomain HTTPS riêng</h3>
-            <p class="muted">Mỗi project có một địa chỉ riêng, chứng chỉ tự động.</p>
-            <span class="mono small">ten-cua-ban.<span class="dom">hostify.ccwu.cc</span></span>
+            <h3>Your own HTTPS subdomain</h3>
+            <p class="muted">Every project gets its own address with automatic certificates, plus custom domains.</p>
+            <span class="mono small">your-app.<span class="dom">hostify.ccwu.cc</span></span>
           </article>
           <article class="panel card-feature" data-tilt>
-            <h3>Tự deploy khi push</h3>
-            <p class="muted">Webhook GitHub được gắn sẵn và xác thực bằng chữ ký HMAC.</p>
-            <span class="mono small">push → deploy → sẵn sàng</span>
+            <h3>Deploy on push</h3>
+            <p class="muted">GitHub webhooks are installed for you and verified with HMAC signatures.</p>
+            <span class="mono small">push → build → live</span>
           </article>
           <article class="panel card-feature" data-tilt>
-            <h3>An toàn mặc định</h3>
-            <p class="muted">Function chạy trong WebAssembly, không truy cập được máy chủ hay mạng nội bộ.</p>
-            <span class="mono small">sandbox · 64 MB · 10–30s</span>
+            <h3>Secure by default</h3>
+            <p class="muted">Functions run in WebAssembly and builds run in a sandbox, with no access to the host or other projects.</p>
+            <span class="mono small">sandbox · 256 MB · 30–120 s</span>
           </article>
         </div>
       </div>
@@ -154,11 +154,11 @@ export default async (req) => {
     <section class="final-cta" aria-labelledby="c-h">
       <div class="horizon" aria-hidden="true"><div class="horizon-plane"></div></div>
       <div class="wrap">
-        <h2 id="c-h" class="big" data-reveal>Web tiếp theo của bạn<br>chỉ cách một lần push.</h2>
+        <h2 id="c-h" class="big" data-reveal>Your next site is<br>one push away.</h2>
         <div class="row hero-cta">
-          <a class="btn lg pill primary" href="/signup" data-auth="guest" data-magnetic>Deploy ngay</a>
-          <a class="btn lg pill primary" href="/dashboard" data-auth="user" hidden data-magnetic>Vào dashboard</a>
-          <a class="btn lg pill" href="/docs">Đọc tài liệu</a>
+          <a class="btn lg pill primary" href="/signup" data-auth="guest" data-magnetic>Start deploying</a>
+          <a class="btn lg pill primary" href="/dashboard" data-auth="user" hidden data-magnetic>Open dashboard</a>
+          <a class="btn lg pill" href="/docs">Read the docs</a>
         </div>
       </div>
     </section>
@@ -167,14 +167,14 @@ export default async (req) => {
   <footer class="site-footer">
     <div class="wrap">
       <div class="footer-cols">
-        <div><h2>Sản phẩm</h2><a href="/#features">Tính năng</a><a href="/docs">Tài liệu</a><a href="/docs#d-limits">Giới hạn</a></div>
-        <div><h2>Tài khoản</h2><a href="/login">Đăng nhập</a><a href="/signup">Đăng ký</a><a href="/dashboard">Dashboard</a></div>
-        <div><h2>Pháp lý</h2><a href="/terms">Điều khoản sử dụng</a><a href="/privacy">Chính sách quyền riêng tư</a><a href="https://github.com/not2pixel/Hostify/issues" rel="noopener">Báo cáo vi phạm</a></div>
-        <div><h2>Mã nguồn</h2><a href="https://github.com/not2pixel/Hostify" rel="noopener">GitHub</a></div>
+        <div><h2>Product</h2><a href="/#features">Features</a><a href="/docs">Docs</a><a href="/docs#d-limits">Limits</a></div>
+        <div><h2>Account</h2><a href="/login">Sign in</a><a href="/signup">Sign up</a><a href="/dashboard">Dashboard</a></div>
+        <div><h2>Legal</h2><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="https://github.com/HostifyHosting/Hostify/issues" rel="noopener">Report abuse</a></div>
+        <div><h2>Source</h2><a href="https://github.com/HostifyHosting/Hostify" rel="noopener">GitHub</a></div>
       </div>
       <div class="footer-base">
-        <a class="brand" href="/" aria-label="Hostify, trang chủ"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#000"/><path fill="#fff" d="M7.9 11.5h4.5v12.6H7.9zM19.6 7.9h4.5v12.6h-4.5zM12.4 14.2h7.2v3.6h-7.2z"/></svg></a>
-        <span class="muted small">© 2026 Hostify. Dự án cá nhân, miễn phí.</span>
+        <a class="brand" href="/" aria-label="Hostify home"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#000"/><path fill="#fff" d="M7.9 11.5h4.5v12.6H7.9zM19.6 7.9h4.5v12.6h-4.5zM12.4 14.2h7.2v3.6h-7.2z"/></svg></a>
+        <span class="muted small">© 2026 Hostify. A free, open-source project.</span>
       </div>
     </div>
   </footer>

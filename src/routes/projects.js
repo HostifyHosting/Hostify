@@ -40,14 +40,14 @@ function publicDeployment(d, project, withLog = false) {
 
 function limitDeploy(req) {
   const wait = deployLimiter.hit(req.user ? req.user.id : clientIp(req));
-  if (wait) throw new HttpError(429, `Bạn deploy quá nhiều, thử lại sau ${Math.ceil(wait / 60)} phút.`);
+  if (wait) throw new HttpError(429, `Too many deployments. Try again in ${Math.ceil(wait / 60)} min.`);
 }
 
 function ghToken(user) {
   try { return user.github_token ? decrypt(user.github_token) : ''; } catch { return ''; }
 }
 
-/** Thử tạo webhook GitHub tự động (cần đã liên kết GitHub với quyền admin:repo_hook). */
+/** Try to create the GitHub webhook automatically (needs GitHub linked with admin:repo_hook). */
 async function ensureWebhook(req, project) {
   const token = ghToken(req.user);
   if (!token || !project.repo) return { auto: false };
@@ -106,7 +106,7 @@ router.patch('/projects/:slug', ah(async (req, res) => {
   const autoDeploy = b.autoDeploy !== undefined ? (b.autoDeploy ? 1 : 0) : p.auto_deploy;
   run('UPDATE projects SET repo = ?, branch = ?, root_dir = ?, auto_deploy = ?, updated_at = ? WHERE id = ?', repo, branch, rootDir, autoDeploy, Date.now(), p.id);
   let updated = get('SELECT * FROM projects WHERE id = ?', p.id);
-  // Đổi subdomain / domain gốc.
+  // Change subdomain / base domain.
   if (b.slug !== undefined || b.domain !== undefined) updated = projects.rename(updated, { slug: b.slug, domain: b.domain });
   const webhook = repo && repo !== p.repo ? await ensureWebhook(req, updated) : undefined;
   res.json({ project: projects.publicProject(updated, { full: true }), webhook });
@@ -114,7 +114,7 @@ router.patch('/projects/:slug', ah(async (req, res) => {
 
 router.delete('/projects/:slug', (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
-  if (String((req.body || {}).confirm || '') !== p.slug) throw new HttpError(400, 'Gõ đúng tên project để xác nhận xoá.', 'confirm');
+  if (String((req.body || {}).confirm || '') !== p.slug) throw new HttpError(400, 'Type the project name exactly to confirm deletion.', 'confirm');
   projects.remove(p.id);
   res.json({ ok: true });
 });
@@ -124,16 +124,16 @@ router.post('/projects/:slug/rotate-secrets', (req, res) => {
   const what = (req.body || {}).what;
   if (what === 'deployHook') run('UPDATE projects SET deploy_hook = ? WHERE id = ?', crypto.randomBytes(18).toString('base64url'), p.id);
   else if (what === 'webhookSecret') run('UPDATE projects SET webhook_secret = ? WHERE id = ?', crypto.randomBytes(24).toString('hex'), p.id);
-  else throw new HttpError(400, 'Không rõ cần đổi gì.');
+  else throw new HttpError(400, 'Nothing to change.');
   res.json({ project: projects.publicProject(get('SELECT * FROM projects WHERE id = ?', p.id), { full: true }) });
 });
 
 router.post('/projects/:slug/webhook', ah(async (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
-  if (!p.repo) throw new HttpError(400, 'Project chưa gắn repo.');
-  if (!ghToken(req.user)) throw new HttpError(400, 'Hãy liên kết GitHub trong phần Tài khoản trước.');
+  if (!p.repo) throw new HttpError(400, 'This project has no repo.');
+  if (!ghToken(req.user)) throw new HttpError(400, 'Link GitHub under Account first.');
   const r = await ensureWebhook(req, p);
-  if (!r.auto) throw new HttpError(502, 'GitHub không cho tạo webhook. Bạn cần là admin của repo, hoặc tự thêm webhook theo hướng dẫn.');
+  if (!r.auto) throw new HttpError(502, 'GitHub refused to create the webhook. You need admin access to the repo, or add the webhook manually.');
   res.json({ ok: true });
 }));
 
@@ -154,7 +154,7 @@ router.post('/projects/:slug/deployments', (req, res) => {
 
 router.post('/projects/:slug/upload', express.raw({ type: () => true, limit: config.maxDeployBytes + 1024 * 1024 }), (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
-  if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'Không nhận được file.');
+  if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'No file received.');
   limitDeploy(req);
   const d = deploy.enqueue(p, { source: 'upload', archive: req.body, createdBy: req.user.email || req.user.github_login || '', promote: req.query.preview !== '1' });
   res.status(202).json({ deployment: publicDeployment(d, p) });
@@ -163,7 +163,7 @@ router.post('/projects/:slug/upload', express.raw({ type: () => true, limit: con
 router.get('/projects/:slug/deployments/:id', (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
   const d = get('SELECT * FROM deployments WHERE id = ? AND project_id = ?', req.params.id, p.id);
-  if (!d) throw new HttpError(404, 'Không tìm thấy deployment.');
+  if (!d) throw new HttpError(404, 'Deployment not found.');
   res.json({ deployment: publicDeployment(d, p, true), isProduction: p.production_id === d.id });
 });
 
@@ -179,7 +179,7 @@ router.delete('/projects/:slug/deployments/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-// ---- Domain riêng ----
+// ---- Custom domains ----
 router.post('/projects/:slug/domains', (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
   const host = domains.addCustom(p.id, (req.body || {}).host);
@@ -196,7 +196,7 @@ router.delete('/projects/:slug/domains/:host', (req, res) => {
   res.json({ ok: true, customDomains: domains.customOf(p.id) });
 });
 
-// ---- Biến môi trường ----
+// ---- Environment variables ----
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 router.get('/projects/:slug/env', (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
@@ -211,11 +211,11 @@ router.get('/projects/:slug/env', (req, res) => {
 router.put('/projects/:slug/env', (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
   const { key, value } = req.body || {};
-  if (!ENV_KEY.test(String(key || ''))) throw new HttpError(400, 'Tên biến chỉ gồm chữ, số, gạch dưới và không bắt đầu bằng số.', 'key');
-  if (/^HOSTIFY/i.test(key)) throw new HttpError(400, 'Tên bắt đầu bằng HOSTIFY được hệ thống giữ lại.', 'key');
-  if (typeof value !== 'string' || value.length > 64 * 1024) throw new HttpError(400, 'Giá trị tối đa 64 KB.', 'value');
+  if (!ENV_KEY.test(String(key || ''))) throw new HttpError(400, 'Variable names may only contain letters, digits and underscores, and cannot start with a digit.', 'key');
+  if (/^HOSTIFY/i.test(key)) throw new HttpError(400, 'Names starting with HOSTIFY are reserved.', 'key');
+  if (typeof value !== 'string' || value.length > 64 * 1024) throw new HttpError(400, 'Values are limited to 64 KB.', 'value');
   const count = get('SELECT COUNT(*) AS n FROM env_vars WHERE project_id = ? AND key != ?', p.id, key).n;
-  if (count >= config.maxEnvVars) throw new HttpError(400, `Tối đa ${config.maxEnvVars} biến mỗi project.`);
+  if (count >= config.maxEnvVars) throw new HttpError(400, `Up to ${config.maxEnvVars} variables per project.`);
   run(`INSERT INTO env_vars (project_id, key, value, updated_at) VALUES (?,?,?,?)
        ON CONFLICT(project_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, p.id, key, encrypt(value), Date.now());
   res.json({ ok: true });
@@ -242,7 +242,7 @@ router.delete('/projects/:slug/logs', (req, res) => {
   res.json({ ok: true });
 });
 
-// ---- KV (xem / sửa từ dashboard) ----
+// ---- KV (view / edit from the dashboard) ----
 router.get('/projects/:slug/kv', (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
   const prefix = String(req.query.prefix || '');
@@ -262,18 +262,18 @@ router.get('/projects/:slug/kv', (req, res) => {
 router.get('/projects/:slug/kv/item', (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
   const row = get('SELECT key, value, expires_at FROM kv WHERE project_id = ? AND key = ?', p.id, String(req.query.key || ''));
-  if (!row) throw new HttpError(404, 'Không có key này.');
+  if (!row) throw new HttpError(404, 'Key not found.');
   res.json({ key: row.key, value: row.value, expiresAt: row.expires_at });
 });
 
 router.put('/projects/:slug/kv/item', (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
   const { key, value } = req.body || {};
-  if (typeof key !== 'string' || !key || Buffer.byteLength(key) > 512) throw new HttpError(400, 'Key phải dài 1–512 byte.', 'key');
-  try { JSON.parse(value); } catch { throw new HttpError(400, 'Giá trị phải là JSON hợp lệ (chuỗi thì đặt trong dấu ngoặc kép).', 'value'); }
+  if (typeof key !== 'string' || !key || Buffer.byteLength(key) > 512) throw new HttpError(400, 'Keys must be 1–512 bytes.', 'key');
+  try { JSON.parse(value); } catch { throw new HttpError(400, 'Value must be valid JSON (wrap strings in double quotes).', 'value'); }
   const size = Buffer.byteLength(key) + Buffer.byteLength(value);
   const used = get('SELECT COALESCE(SUM(size),0) AS n FROM kv WHERE project_id = ? AND key != ?', p.id, key).n;
-  if (used + size > config.kvQuotaBytes) throw new HttpError(400, 'KV đã đầy.');
+  if (used + size > config.kvQuotaBytes) throw new HttpError(400, 'KV storage is full.');
   run(`INSERT INTO kv (project_id, key, value, size, expires_at, updated_at) VALUES (?,?,?,?,NULL,?)
        ON CONFLICT(project_id, key) DO UPDATE SET value = excluded.value, size = excluded.size, expires_at = NULL, updated_at = excluded.updated_at`,
   p.id, key, value, size, Date.now());
@@ -286,7 +286,7 @@ router.delete('/projects/:slug/kv/item', (req, res) => {
   res.json({ ok: true });
 });
 
-// ---- GitHub: danh sách repo của người dùng ----
+// ---- GitHub: the user's repositories ----
 router.get('/github/repos', ah(async (req, res) => {
   const token = ghToken(req.user);
   if (!token) return res.json({ linked: false, repos: [] });
@@ -295,7 +295,7 @@ router.get('/github/repos', ah(async (req, res) => {
     signal: AbortSignal.timeout(10000),
   });
   if (r.status === 401) return res.json({ linked: false, expired: true, repos: [] });
-  if (!r.ok) throw new HttpError(502, 'Không lấy được danh sách repo từ GitHub.');
+  if (!r.ok) throw new HttpError(502, 'Could not load repositories from GitHub.');
   const list = await r.json();
   res.json({ linked: true, repos: list.map((x) => ({ fullName: x.full_name, private: x.private, defaultBranch: x.default_branch, pushedAt: x.pushed_at, description: x.description })) });
 }));
@@ -336,36 +336,36 @@ admin.delete('/domains/:name', (req, res) => {
 });
 admin.post('/projects/:slug/disable', (req, res) => {
   const p = get('SELECT id FROM projects WHERE slug = ?', req.params.slug);
-  if (!p) throw new HttpError(404, 'Không tìm thấy project.');
+  if (!p) throw new HttpError(404, 'Project not found.');
   const disabled = Boolean(req.body && req.body.disabled);
   run('UPDATE projects SET disabled = ?, disabled_reason = ? WHERE id = ?', disabled ? 1 : 0, disabled ? String(req.body.reason || '').slice(0, 200) : '', p.id);
   res.json({ ok: true });
 });
 admin.post('/users/:id/disable', (req, res) => {
-  if (req.params.id === req.user.id) throw new HttpError(400, 'Không tự khoá chính mình.');
+  if (req.params.id === req.user.id) throw new HttpError(400, 'You cannot suspend yourself.');
   const disabled = Boolean(req.body && req.body.disabled);
   run('UPDATE users SET disabled = ? WHERE id = ?', disabled ? 1 : 0, req.params.id);
   if (disabled) run('DELETE FROM sessions WHERE user_id = ?', req.params.id);
   res.json({ ok: true });
 });
 
-// ---- Webhook (không cần đăng nhập, xác thực bằng chữ ký / token) ----
+// ---- Webhooks (no session; authenticated by signature / token) ----
 const hooks = express.Router();
 hooks.post('/github/:projectId', express.raw({ type: () => true, limit: '5mb' }), (req, res) => {
   const p = get('SELECT * FROM projects WHERE id = ?', req.params.projectId);
   const sig = String(req.get('x-hub-signature-256') || '');
-  if (!p || !Buffer.isBuffer(req.body)) return res.status(404).json({ error: 'Không tìm thấy.' });
+  if (!p || !Buffer.isBuffer(req.body)) return res.status(404).json({ error: 'Not found.' });
   const expected = 'sha256=' + crypto.createHmac('sha256', p.webhook_secret).update(req.body).digest('hex');
   if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
-    return res.status(401).json({ error: 'Sai chữ ký webhook.' });
+    return res.status(401).json({ error: 'Invalid webhook signature.' });
   }
   const event = req.get('x-github-event');
   if (event === 'ping') return res.json({ ok: true, pong: true });
   if (event !== 'push') return res.json({ ok: true, ignored: event });
   let payload;
-  try { payload = JSON.parse(req.body.toString('utf8')); } catch { return res.status(400).json({ error: 'JSON hỏng.' }); }
-  if (!p.auto_deploy) return res.json({ ok: true, ignored: 'auto deploy tắt' });
-  if (payload.deleted) return res.json({ ok: true, ignored: 'nhánh bị xoá' });
+  try { payload = JSON.parse(req.body.toString('utf8')); } catch { return res.status(400).json({ error: 'Invalid JSON.' }); }
+  if (!p.auto_deploy) return res.json({ ok: true, ignored: 'auto deploy is off' });
+  if (payload.deleted) return res.json({ ok: true, ignored: 'branch deleted' });
   const branch = String(payload.ref || '').replace(/^refs\/heads\//, '');
   const isProd = branch === p.branch;
   const d = deploy.enqueue(p, {
@@ -374,7 +374,7 @@ hooks.post('/github/:projectId', express.raw({ type: () => true, limit: '5mb' })
     commitSha: payload.after,
     commitMessage: payload.head_commit ? String(payload.head_commit.message || '').split('\n')[0].slice(0, 200) : '',
     createdBy: (payload.pusher && payload.pusher.name) || 'github',
-    promote: isProd, // nhánh khác → bản xem trước (preview)
+    promote: isProd, // other branches → preview deployment
   });
   res.status(202).json({ ok: true, deployment: d.id, production: isProd });
 });
@@ -382,9 +382,9 @@ hooks.post('/github/:projectId', express.raw({ type: () => true, limit: '5mb' })
 hooks.post('/deploy/:token', (req, res) => {
   const token = String(req.params.token || '');
   const p = token.length >= 20 ? get('SELECT * FROM projects WHERE deploy_hook = ?', token) : null;
-  if (!p) return res.status(404).json({ error: 'Deploy hook không hợp lệ.' });
+  if (!p) return res.status(404).json({ error: 'Invalid deploy hook.' });
   const wait = deployLimiter.hit('hook|' + p.id);
-  if (wait) return res.status(429).json({ error: 'Quá nhiều lần deploy.' });
+  if (wait) return res.status(429).json({ error: 'Too many deployments.' });
   const d = deploy.enqueue(p, { source: 'github', createdBy: 'deploy hook' });
   res.status(202).json({ ok: true, deployment: d.id });
 });

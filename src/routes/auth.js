@@ -17,7 +17,7 @@ function limited(limiter, key, res) {
   const wait = limiter.hit(key);
   if (wait) {
     res.set('Retry-After', String(wait));
-    throw new HttpError(429, `Thử quá nhiều lần. Đợi ${Math.ceil(wait / 60)} phút rồi thử lại.`);
+    throw new HttpError(429, `Too many attempts. Wait ${Math.ceil(wait / 60)} min and try again.`);
   }
 }
 
@@ -42,13 +42,13 @@ router.get('/me', (req, res) => {
 });
 
 router.post('/signup', ah(async (req, res) => {
-  if (!config.allowSignup) throw new HttpError(403, 'Hiện không mở đăng ký.');
+  if (!config.allowSignup) throw new HttpError(403, 'Sign-ups are closed.');
   const email = auth.validateEmail(req.body.email);
   const password = auth.validatePassword(req.body.password);
   const name = String(req.body.name || '').trim().slice(0, 60);
-  if (req.body.acceptTerms !== true) throw new HttpError(400, 'Bạn cần đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư.', 'terms');
+  if (req.body.acceptTerms !== true) throw new HttpError(400, 'You need to accept the Terms of Service and Privacy Policy.', 'terms');
   limited(signupLimiter, clientIp(req), res);
-  if (get('SELECT 1 FROM users WHERE email = ?', email)) throw new HttpError(409, 'Email này đã có tài khoản. Hãy đăng nhập.', 'email');
+  if (get('SELECT 1 FROM users WHERE email = ?', email)) throw new HttpError(409, 'That email already has an account. Please sign in.', 'email');
   const user = auth.createUser({ email, name, passwordHash: await auth.hashPassword(password) });
   auth.createSession(req, res, user.id);
   res.status(201).json({ user: auth.publicUser(user) });
@@ -60,21 +60,21 @@ router.post('/login', ah(async (req, res) => {
   limited(loginLimiter, clientIp(req) + '|' + email, res);
   const user = get('SELECT * FROM users WHERE email = ?', email);
   const ok = await auth.verifyPassword(password, user && user.password_hash);
-  if (!ok || !user) throw new HttpError(401, 'Email hoặc mật khẩu không đúng.');
-  if (user.disabled) throw new HttpError(403, 'Tài khoản đã bị khoá.');
+  if (!ok || !user) throw new HttpError(401, 'Wrong email or password.');
+  if (user.disabled) throw new HttpError(403, 'This account is suspended.');
   if (req.body.acceptTerms === true) auth.acceptTerms(user.id);
-  else if (user.terms_version !== auth.TERMS_VERSION) throw new HttpError(400, 'Bạn cần đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư.', 'terms');
+  else if (user.terms_version !== auth.TERMS_VERSION) throw new HttpError(400, 'You need to accept the Terms of Service and Privacy Policy.', 'terms');
   auth.createSession(req, res, user.id);
   res.json({ user: auth.publicUser(user) });
 }));
 
-// Đăng xuất phiên hiện tại.
+// Sign out of the current session.
 router.post('/logout', (req, res) => {
   auth.destroySession(req, res);
   res.json({ ok: true });
 });
 
-// Đăng xuất khỏi mọi thiết bị (giữ hoặc bỏ phiên hiện tại).
+// Sign out of every device (optionally keeping the current session).
 router.post('/logout-all', auth.requireUser, (req, res) => {
   if (req.body && req.body.keepCurrent) run('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?', req.user.id, req.sessionHash);
   else { run('DELETE FROM sessions WHERE user_id = ?', req.user.id); auth.destroySession(req, res); }
@@ -90,7 +90,7 @@ router.patch('/me', auth.requireUser, ah(async (req, res) => {
   if (typeof name === 'string') run('UPDATE users SET name = ? WHERE id = ?', name.trim().slice(0, 60), req.user.id);
   if (typeof email === 'string' && email.trim().toLowerCase() !== req.user.email) {
     const e = auth.validateEmail(email);
-    if (get('SELECT 1 FROM users WHERE email = ? AND id != ?', e, req.user.id)) throw new HttpError(409, 'Email đã được dùng.', 'email');
+    if (get('SELECT 1 FROM users WHERE email = ? AND id != ?', e, req.user.id)) throw new HttpError(409, 'That email is already in use.', 'email');
     run('UPDATE users SET email = ? WHERE id = ?', e, req.user.id);
   }
   res.json({ user: auth.publicUser(get('SELECT * FROM users WHERE id = ?', req.user.id)) });
@@ -100,18 +100,18 @@ router.post('/password', auth.requireUser, ah(async (req, res) => {
   const { current, next } = req.body;
   limited(loginLimiter, clientIp(req) + '|pw|' + req.user.id, res);
   if (req.user.password_hash && !(await auth.verifyPassword(String(current || ''), req.user.password_hash))) {
-    throw new HttpError(400, 'Mật khẩu hiện tại không đúng.', 'current');
+    throw new HttpError(400, 'Current password is wrong.', 'current');
   }
   auth.validatePassword(next);
   run('UPDATE users SET password_hash = ? WHERE id = ?', await auth.hashPassword(next), req.user.id);
-  // Đổi mật khẩu thì đăng xuất các thiết bị khác.
+  // Changing the password signs out other devices.
   run('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?', req.user.id, req.sessionHash);
   res.json({ ok: true });
 }));
 
 router.delete('/me', auth.requireUser, ah(async (req, res) => {
   if (req.user.password_hash && !(await auth.verifyPassword(String(req.body.password || ''), req.user.password_hash))) {
-    throw new HttpError(400, 'Mật khẩu không đúng.', 'password');
+    throw new HttpError(400, 'Wrong password.', 'password');
   }
   projects.deleteAllOfUser(req.user.id);
   run('DELETE FROM users WHERE id = ?', req.user.id);
@@ -120,12 +120,12 @@ router.delete('/me', auth.requireUser, ah(async (req, res) => {
 }));
 
 router.delete('/github', auth.requireUser, (req, res) => {
-  if (!req.user.password_hash) throw new HttpError(400, 'Hãy đặt mật khẩu trước khi gỡ GitHub, nếu không bạn sẽ không đăng nhập lại được.');
+  if (!req.user.password_hash) throw new HttpError(400, 'Set a password before unlinking GitHub, or you will not be able to sign in again.');
   run('UPDATE users SET github_id = NULL, github_login = NULL, github_token = NULL WHERE id = ?', req.user.id);
   res.json({ ok: true });
 });
 
-// ---- GitHub OAuth (tuỳ chọn, cần GITHUB_CLIENT_ID/SECRET) ----
+// ---- GitHub OAuth (optional, needs GITHUB_CLIENT_ID/SECRET) ----
 const oauth = express.Router();
 const STATE_COOKIE = 'hostify_oauth';
 
@@ -156,9 +156,9 @@ oauth.get('/github/callback', ah(async (req, res) => {
   if (!expected || state.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(expected))) {
     return res.redirect('/login?error=github_state');
   }
-  // Người dùng bấm Cancel trên GitHub.
+  // The user clicked Cancel on GitHub.
   if (req.query.error) {
-    console.warn('[oauth] GitHub trả lỗi:', req.query.error, req.query.error_description || '');
+    console.warn('[oauth] GitHub returned an error:', req.query.error, req.query.error_description || '');
     return res.redirect('/login?error=' + (req.query.error === 'access_denied' ? 'github_cancel' : 'github_denied'));
   }
   let tokenRes;
@@ -170,23 +170,23 @@ oauth.get('/github/callback', ah(async (req, res) => {
       signal: AbortSignal.timeout(15000),
     }).then((r) => r.json());
   } catch (e) {
-    console.warn('[oauth] Không gọi được github.com:', e.message);
+    console.warn('[oauth] Could not reach github.com:', e.message);
     return res.redirect('/login?error=github_network');
   }
   if (!tokenRes.access_token) {
-    console.warn('[oauth] Đổi code lấy token thất bại:', tokenRes.error, tokenRes.error_description || '');
+    console.warn('[oauth] Exchanging the code for a token failed:', tokenRes.error, tokenRes.error_description || '');
     const map = { incorrect_client_credentials: 'github_secret', redirect_uri_mismatch: 'github_redirect', bad_verification_code: 'github_code' };
     return res.redirect('/login?error=' + (map[tokenRes.error] || 'github_denied'));
   }
   const gh = (p) => fetch('https://api.github.com' + p, { headers: { authorization: `Bearer ${tokenRes.access_token}`, accept: 'application/vnd.github+json', 'user-agent': 'hostify' }, signal: AbortSignal.timeout(15000) }).then((r) => r.json());
   const profile = await gh('/user').catch((e) => ({ message: e.message }));
   if (!profile || !profile.id) {
-    console.warn('[oauth] Không đọc được hồ sơ GitHub:', profile && profile.message);
+    console.warn('[oauth] Could not read the GitHub profile:', profile && profile.message);
     return res.redirect('/login?error=github_profile');
   }
   const token = encrypt(tokenRes.access_token);
 
-  // Đang đăng nhập → liên kết GitHub vào tài khoản hiện tại.
+  // Already signed in → link GitHub to the current account.
   if (req.user) {
     const other = get('SELECT id FROM users WHERE github_id = ? AND id != ?', profile.id, req.user.id);
     if (other) return res.redirect('/dashboard/account?error=github_taken');
@@ -206,7 +206,7 @@ oauth.get('/github/callback', ah(async (req, res) => {
     const emails = await gh('/user/emails').catch(() => []);
     const primary = Array.isArray(emails) && emails.find((e) => e.primary && e.verified);
     if (primary) email = primary.email.toLowerCase();
-    // Email đã có tài khoản mật khẩu: không tự gộp (tránh chiếm tài khoản), bắt đăng nhập rồi liên kết.
+    // Email already has a password account: never merge automatically (prevents takeover); sign in and link instead.
     if (email && get('SELECT 1 FROM users WHERE email = ?', email)) return res.redirect('/login?error=github_email_exists');
     user = auth.createUser({ email, name: profile.name || profile.login, githubId: profile.id, githubLogin: profile.login, githubToken: token });
   }

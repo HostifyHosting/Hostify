@@ -1,5 +1,5 @@
-// Chạy trong <head>, trước khi vẽ: ẩn tạm các phần tử sẽ có hiệu ứng để không bị nháy.
-// Nếu thư viện không tải được thì sau 4 giây hiện lại bình thường.
+// Runs in <head> before first paint: briefly hides animated elements to avoid a flash.
+// If the libraries fail to load, everything is shown again after 4 seconds.
 (() => {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const root = document.documentElement;

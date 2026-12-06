@@ -1,4 +1,4 @@
-/* Trang chủ, tài liệu và trang pháp lý. Dùng token trong app.css. */
+/* Home, docs and legal pages. Uses the tokens from app.css. */
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 var(--space-5); }
 .topbar-inner { max-width: 1200px; }
 .big { font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 600; line-height: 1.02; }
@@ -7,14 +7,14 @@
 .hero { padding: var(--space-9) 0 var(--space-8); }
 .hero-top { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7); align-items: center; }
 .hero-top > :first-child { position: relative; z-index: 1; }
-/* Khối 3D nổi bên phải, không chiếm cột để tiêu đề giữ đủ chiều rộng. */
+/* Floating 3D stack on the right; takes no column so the headline keeps its full width. */
 .hero-top .stack3d { position: absolute; right: -3%; top: 50%; translate: 0 -50%; }
 .hero h1 { font-size: clamp(3rem, 8vw, 6.5rem); font-weight: 600; line-height: .98; }
 .hero-cta { margin-top: var(--space-6); }
 .hero-points { list-style: none; margin: var(--space-7) 0 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: max-content; gap: var(--space-5); font-size: .9375rem; }
 .hero-points li { padding-left: var(--space-4); border-left: 1px solid var(--border-strong); }
 
-/* ---------- Panel giả lập giao diện sản phẩm ---------- */
+/* ---------- Product UI mock panels ---------- */
 .panel { margin: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: hidden; }
 .panel-head { display: flex; align-items: center; gap: var(--space-3); padding: 12px var(--space-5); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .deploy-log { margin-top: var(--space-8); }
@@ -26,7 +26,7 @@
 .done .tick { border-color: var(--success); }
 .done .tick::after { background: var(--success); }
 
-/* ---------- Các mục giới thiệu ---------- */
+/* ---------- Showcase sections ---------- */
 .showcase { padding: var(--space-9) 0; border-top: 1px solid var(--border); }
 .showcase .big { margin-bottom: var(--space-7); }
 .showcase-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: var(--space-7); align-items: start; }
@@ -67,7 +67,7 @@
 .footer-cols a:hover { color: var(--fg); }
 .footer-base { display: flex; align-items: center; gap: var(--space-4); margin-top: var(--space-8); }
 
-/* ---------- Tài liệu ---------- */
+/* ---------- Docs ---------- */
 .doc-page { padding-top: var(--space-8); padding-bottom: var(--space-9); }
 .doc-head { margin-bottom: var(--space-7); }
 .doc-head h1 { font-size: clamp(2rem, 4vw, 3rem); font-weight: 600; }
@@ -88,7 +88,7 @@
 .doc-body table td { color: var(--muted-fg); }
 .doc-body table tr:first-child th, .doc-body table tr:first-child td { border-top: 0; }
 
-/* ---------- Pháp lý ---------- */
+/* ---------- Legal ---------- */
 .legal { padding-top: var(--space-8); padding-bottom: var(--space-9); }
 .legal article { max-width: 68ch; display: grid; gap: var(--space-4); }
 .legal header { margin-bottom: var(--space-4); }
@@ -103,7 +103,7 @@
 .legal tr:first-child th, .legal tr:first-child td { border-top: 0; }
 
 /* ---------- 3D (stack3d.js) ---------- */
-/* Chồng 3 layer deploy dựng bằng CSS 3D. JS đặt --d (độ sáng khuếch tán) và --r (độ hướng về người xem) cho từng mặt. */
+/* Stack of 3 deploy layers in CSS 3D. JS sets --d (diffuse light) and --r (facing the viewer) on each face. */
 .stack3d { --S: 200px; --T: 26px; position: relative; width: clamp(280px, 34vw, 440px); aspect-ratio: 1; perspective: 1100px; display: grid; place-items: center; pointer-events: none; user-select: none; }
 .stack3d::before { content: ''; position: absolute; inset: 6%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 255 255 / .07), transparent); }
 .s3-scene, .s3-slab { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
@@ -143,7 +143,7 @@
   mask: radial-gradient(closest-side, #000 25%, transparent);
 }
 
-/* Nghiêng 3D cho card ([data-tilt], motion.js đặt --gx/--gy cho vệt sáng). */
+/* 3D tilt for cards ([data-tilt]; motion.js sets --gx/--gy for the glare). */
 [data-tilt] { position: relative; will-change: transform; }
 [data-tilt]::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
@@ -151,7 +151,7 @@
   opacity: var(--go, 0); transition: opacity .3s;
 }
 
-/* Lưới phối cảnh chạy về chân trời ở CTA cuối. */
+/* Perspective grid running to the horizon in the final CTA. */
 .final-cta { position: relative; overflow: hidden; }
 .final-cta .wrap { position: relative; }
 .horizon { position: absolute; inset: auto 0 0; height: 60%; perspective: 320px; perspective-origin: 50% 10%; pointer-events: none;
@@ -188,9 +188,9 @@
   .legal td { display: block; padding-top: 4px; }
 }
 
-/* ---------- Chuyển động (motion.js) ---------- */
-/* Chỉ ẩn tạm trong lúc chờ script; không đổi màu, font hay layout. */
+/* ---------- Motion (motion.js) ---------- */
+/* Only hidden while the script loads; never changes colors, fonts or layout. */
 html.motion [data-reveal], html.motion [data-clip] { visibility: hidden; }
-/* Mask mỗi dòng: chừa 0.1em trên và dưới cho dấu tiếng Việt. Bù bằng margin-bottom âm (không bị gộp margin
-   giữa các dòng) và top: -.1em (position: relative không ảnh hưởng layout), nên vị trí chữ giữ nguyên. */
+/* Per-line mask: 0.1em of room above and below for diacritics. Offset with a negative margin-bottom (no margin
+   collapsing between lines) and top: -.1em (position: relative does not affect layout), so text stays in place. */
 .line-mask { overflow: hidden; padding: .1em 0; margin-bottom: -.2em; position: relative; top: -.1em; }

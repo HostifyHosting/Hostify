@@ -1,8 +1,8 @@
 'use strict';
-// Build project có package.json (React, Vite, Vue, Svelte, Astro, Next export, Angular…):
-// npm install → npm run build → tìm thư mục kết quả → xoá node_modules.
-// Lệnh build là mã của chủ repo nên chạy trong sandbox proot (xem sandbox.js): không thấy code, .env,
-// database hay site của người khác. Không có sandbox thì chỉ tài khoản được phép mới build (BUILD_FOR).
+// Builds projects with a package.json (React, Vite, Vue, Svelte, Astro, Next export, Angular…):
+// npm install → npm run build → find the output folder → delete node_modules.
+// Build commands are the repo owner's code, so they run in the proot sandbox (see sandbox.js) and cannot see
+// Hostify's code, .env, database or other sites. Without the sandbox only allowed accounts can build (BUILD_FOR).
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -13,7 +13,7 @@ const sandbox = require('./sandbox');
 const npmCache = path.join(config.dataRoot, 'npm-cache');
 fs.mkdirSync(npmCache, { recursive: true });
 
-// Mỗi lần chỉ một build, để không vắt kiệt RAM/CPU của server.
+// One build at a time, so the server's RAM/CPU is not exhausted.
 let lock = Promise.resolve();
 function exclusive(fn) {
   const run = lock.then(fn, fn);
@@ -22,8 +22,8 @@ function exclusive(fn) {
 }
 
 /**
- * Framework → thư mục kết quả mặc định và có phải SPA (cần trả index.html cho mọi đường dẫn) không.
- * Thứ tự quan trọng: Astro/Nuxt/SvelteKit… cũng dùng Vite bên trong nên phải xét trước Vite.
+ * Framework → default output folder and whether it is an SPA (index.html for every path).
+ * Order matters: Astro/Nuxt/SvelteKit… use Vite internally, so they must be checked before Vite.
  */
 const FRAMEWORKS = [
   { id: 'next', name: 'Next.js (static export)', dep: 'next', out: ['out'] },
@@ -44,7 +44,7 @@ const FRAMEWORKS = [
 function readPkg(dir) {
   const f = path.join(dir, 'package.json');
   if (!fs.existsSync(f)) return null;
-  try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new HttpError(400, 'package.json không phải JSON hợp lệ: ' + e.message); }
+  try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new HttpError(400, 'package.json is not valid JSON: ' + e.message); }
 }
 
 function detect(pkg) {
@@ -52,7 +52,7 @@ function detect(pkg) {
   return FRAMEWORKS.find((f) => deps[f.dep]) || null;
 }
 
-/** Có cần build không? Trả kế hoạch hoặc null (web tĩnh như cũ). */
+/** Does this need a build? Returns a plan, or null (plain static site). */
 function plan(dir, cfg) {
   const pkg = readPkg(dir);
   if (!pkg) return null;
@@ -63,7 +63,7 @@ function plan(dir, cfg) {
     if (fw && fw.build && scripts[fw.build]) buildCommand = `npm run ${fw.build}`;
     else if (scripts.build) buildCommand = 'npm run build';
   }
-  if (!buildCommand) return null; // package.json chỉ để khai báo, không có bước build
+  if (!buildCommand) return null; // package.json without a build step
   let installCommand = cfg.installCommand;
   if (installCommand === undefined) {
     installCommand = fs.existsSync(path.join(dir, 'package-lock.json')) || fs.existsSync(path.join(dir, 'npm-shrinkwrap.json'))
@@ -76,7 +76,7 @@ function plan(dir, cfg) {
 
 const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
 
-/** Chạy một lệnh shell (spec = { file, args, env }) trong thư mục build, đẩy log theo từng dòng. */
+/** Run a shell command (spec = { file, args, env }) in the build folder, streaming log lines. */
 function exec(cmd, spec, { cwd, log, timeoutMs }) {
   return new Promise((resolve, reject) => {
     log(`$ ${cmd}`);
@@ -90,20 +90,20 @@ function exec(cmd, spec, { cwd, log, timeoutMs }) {
         const t = l.replace(ANSI, '').trimEnd();
         if (!t) continue;
         if (++lines <= 400) log('  ' + t.slice(0, 400));
-        else if (lines === 401) log('  … (bớt log cho gọn)');
+        else if (lines === 401) log('  … (log truncated)');
       }
     };
     const onData = (d) => { buf += d.toString('utf8'); if (buf.length > 4096 || buf.includes('\n')) flush(false); };
     child.stdout.on('data', onData);
     child.stderr.on('data', onData);
     const kill = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } };
-    const timer = setTimeout(() => { kill(); reject(new HttpError(400, `Lệnh chạy quá ${Math.round(timeoutMs / 60000)} phút nên bị dừng.`)); }, timeoutMs);
-    child.on('error', (e) => { clearTimeout(timer); reject(new HttpError(400, `Không chạy được lệnh: ${e.message}`)); });
+    const timer = setTimeout(() => { kill(); reject(new HttpError(400, `Command exceeded ${Math.round(timeoutMs / 60000)} minutes and was stopped.`)); }, timeoutMs);
+    child.on('error', (e) => { clearTimeout(timer); reject(new HttpError(400, `Could not run the command: ${e.message}`)); });
     child.on('close', (code) => {
       clearTimeout(timer);
       flush(true);
       if (code === 0) resolve();
-      else reject(new HttpError(400, `Lệnh "${cmd}" lỗi (mã ${code}). Xem log phía trên.`));
+      else reject(new HttpError(400, `Command "${cmd}" failed (exit code ${code}). See the log above.`));
     });
   });
 }
@@ -112,15 +112,15 @@ function hasIndex(dir) {
   return fs.existsSync(path.join(dir, 'index.html'));
 }
 
-/** Tìm thư mục kết quả sau khi build. */
+/** Find the output folder after the build. */
 function findOutput(dir, fw, cfgOut) {
   if (cfgOut) {
-    if (!fs.existsSync(path.join(dir, cfgOut))) throw new HttpError(400, `Build xong nhưng không có thư mục "${cfgOut}" (outputDirectory trong hostify.json).`);
+    if (!fs.existsSync(path.join(dir, cfgOut))) throw new HttpError(400, `Build finished but folder "${cfgOut}" does not exist (outputDirectory in hostify.json).`);
     return cfgOut;
   }
   const candidates = [...(fw ? fw.out : []), 'dist', 'build', 'out', 'public', '.output/public'];
   if (fw && fw.id === 'angular') {
-    // Angular: dist/<tên>/browser (v17+) hoặc dist/<tên>
+    // Angular: dist/<name>/browser (v17+) or dist/<name>
     const dist = path.join(dir, 'dist');
     if (fs.existsSync(dist)) {
       for (const name of fs.readdirSync(dist)) candidates.unshift(`dist/${name}`, `dist/${name}/browser`);
@@ -128,28 +128,28 @@ function findOutput(dir, fw, cfgOut) {
   }
   const found = candidates.find((c) => hasIndex(path.join(dir, c)));
   if (found) return found;
-  if (fw && fw.id === 'next') throw new HttpError(400, 'Next.js cần xuất tĩnh: thêm output: "export" vào next.config.js. Hostify chưa chạy được Next.js server.');
+  if (fw && fw.id === 'next') throw new HttpError(400, 'Next.js needs a static export: add output: "export" to next.config.js. Hostify cannot run a Next.js server.');
   const any = candidates.find((c) => fs.existsSync(path.join(dir, c)));
   if (any) return any;
-  throw new HttpError(400, 'Build xong nhưng không thấy thư mục kết quả (dist, build, out…). Đặt "outputDirectory" trong hostify.json.');
+  throw new HttpError(400, 'Build finished but no output folder was found (dist, build, out…). Set "outputDirectory" in hostify.json.');
 }
 
 /**
- * Build nếu cần. Trả { outputDirectory, spa, framework } hoặc null nếu không phải project cần build.
- * @param opts { dir, cfg, env (biến môi trường của project), log, allowed }
+ * Build if needed. Returns { outputDirectory, spa, framework }, or null when there is nothing to build.
+ * @param opts { dir, cfg, env (project environment variables), log, allowed }
  */
 async function maybeBuild({ dir, cfg, env, log, allowed }) {
   const p = plan(dir, cfg);
   if (!p) return null;
   if (!allowed) {
-    log('Có package.json với lệnh build, nhưng tài khoản chưa được bật quyền build trên server.');
-    log('Nhờ admin bật "Cho build" cho tài khoản, hoặc build sẵn bằng GitHub Actions (xem Tài liệu). Tạm deploy các file như hiện có.');
+    log('Found a package.json build script, but builds are not enabled for this account.');
+    log('Ask an admin to allow builds, or build with GitHub Actions (see the docs). Deploying the files as they are.');
     return null;
   }
   return exclusive(async () => {
     const started = Date.now();
     const boxed = sandbox.ready();
-    log(`Phát hiện ${p.framework ? p.framework.name : 'project Node'}${p.lockfile ? ` (có ${p.lockfile}, cài bằng npm)` : ''}. Bắt đầu build${boxed ? ' trong sandbox' : ''}…`);
+    log(`Detected ${p.framework ? p.framework.name : 'Node project'}${p.lockfile ? ` (${p.lockfile} found, installing with npm)` : ''}. Building${boxed ? ' in the sandbox' : ''}…`);
     const common = {
       LANG: 'C.UTF-8',
       TERM: 'dumb',
@@ -165,7 +165,7 @@ async function maybeBuild({ dir, cfg, env, log, allowed }) {
       HOSTIFY: '1',
     };
     const s = sandbox.scratch();
-    // Biến môi trường của project (vd VITE_API_URL) dùng được lúc build.
+    // Project environment variables (e.g. VITE_API_URL) are available during the build.
     const specFor = (cmd, extra) => {
       if (boxed) return sandbox.wrap(cmd, { dir, home: s.home, tmp: s.tmp, env: { ...common, ...env, ...extra } });
       const nodeDir = path.dirname(process.execPath);
@@ -187,11 +187,11 @@ async function maybeBuild({ dir, cfg, env, log, allowed }) {
     try {
       if (p.installCommand) await exec(p.installCommand, specFor(p.installCommand, {}), { cwd: dir, log, timeoutMs: left() });
       await exec(p.buildCommand, specFor(p.buildCommand, { NODE_ENV: 'production' }), { cwd: dir, log, timeoutMs: left() });
-      // node_modules chỉ cần lúc build; xoá cho nhẹ ổ đĩa. Symlink do build tạo ra cũng bỏ hết
-      // (không để một link trỏ ra ngoài, vd tới file của server, bị phục vụ như file tĩnh).
+      // node_modules is only needed for the build; delete it to save disk. Remove symlinks the build created too
+      // (so a link pointing outside, e.g. at a server file, can never be served as a static file).
       cleanup(dir);
       const outputDirectory = findOutput(dir, p.framework, cfg.outputDirectory);
-      log(`Build xong sau ${((Date.now() - started) / 1000).toFixed(0)} giây. Thư mục kết quả: ${outputDirectory}/`);
+      log(`Build finished in ${((Date.now() - started) / 1000).toFixed(0)} s. Output folder: ${outputDirectory}/`);
       return { outputDirectory, spa: Boolean(p.framework && p.framework.spa), framework: p.framework ? p.framework.id : 'node' };
     } finally {
       cleanup(dir);
@@ -200,7 +200,7 @@ async function maybeBuild({ dir, cfg, env, log, allowed }) {
   });
 }
 
-/** Xoá node_modules và mọi symlink trong thư mục build. */
+/** Delete node_modules and every symlink in the build folder. */
 function cleanup(dir) {
   fs.rmSync(path.join(dir, 'node_modules'), { recursive: true, force: true });
   const walk = (d) => {
@@ -216,7 +216,7 @@ function cleanup(dir) {
   walk(dir);
 }
 
-/** Đếm file + dung lượng của thư mục (sau build). */
+/** Count files + bytes in a folder (after the build). */
 function measure(dir) {
   let files = 0;
   let bytes = 0;

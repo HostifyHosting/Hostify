@@ -1,7 +1,7 @@
 {
   "name": "hostify",
   "version": "1.0.0",
-  "description": "Hostify: host web tĩnh + serverless function từ GitHub",
+  "description": "Hostify: self-hosted platform for static sites, React/Vite builds and serverless functions from GitHub",
   "main": "index.js",
   "private": true,
   "engines": {

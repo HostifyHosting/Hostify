@@ -1,13 +1,13 @@
 'use strict';
-// Giải nén tar / tar.gz / zip vào bộ nhớ rồi trả danh sách file đã làm sạch đường dẫn.
-// Không ghi symlink, không cho ../, giới hạn số file và tổng dung lượng.
+// Extract tar / tar.gz / zip in memory and return files with sanitized paths.
+// No symlinks, no ../, limits on file count and total size.
 const zlib = require('zlib');
 const { promisify } = require('util');
 const { HttpError } = require('../validate');
 
 const gunzip = promisify(zlib.gunzip);
 
-/** Chuẩn hoá đường dẫn tương đối; trả null nếu không an toàn. */
+/** Normalize a relative path; returns null if unsafe. */
 function cleanPath(p) {
   const parts = [];
   for (const seg of String(p).replace(/\\/g, '/').split('/')) {
@@ -30,11 +30,11 @@ class Collector {
   add(rawPath, data) {
     const p = cleanPath(rawPath);
     if (!p) return;
-    // Rác của macOS / git: không deploy.
+    // macOS / git junk: never deployed.
     if (/(^|\/)(\._[^/]*|\.DS_Store|__MACOSX|\.git|node_modules)(\/|$)/.test(p)) return;
-    if (this.files.size >= this.limits.maxFiles) throw new HttpError(413, `Quá nhiều file (tối đa ${this.limits.maxFiles}).`);
+    if (this.files.size >= this.limits.maxFiles) throw new HttpError(413, `Too many files (max ${this.limits.maxFiles}).`);
     this.bytes += data.length;
-    if (this.bytes > this.limits.maxBytes) throw new HttpError(413, `Mã nguồn quá lớn (tối đa ${Math.round(this.limits.maxBytes / 1048576)} MB).`);
+    if (this.bytes > this.limits.maxBytes) throw new HttpError(413, `Source too large (max ${Math.round(this.limits.maxBytes / 1048576)} MB).`);
     this.files.set(p, data);
   }
 }
@@ -74,7 +74,7 @@ function untar(buf, col) {
     if (prefix && h.toString('latin1', 257, 262) === 'ustar') name = prefix + '/' + name;
     const start = off + 512;
     const end = start + size;
-    if (end > buf.length) throw new HttpError(400, 'File tar bị hỏng.');
+    if (end > buf.length) throw new HttpError(400, 'Corrupt tar file.');
     const body = buf.subarray(start, end);
     off = start + Math.ceil(size / 512) * 512;
 
@@ -85,21 +85,21 @@ function untar(buf, col) {
     pax = {};
     longName = null;
     if (type === '0' || type === '\0' || type === '7') col.add(finalName, Buffer.from(body));
-    // Thư mục, symlink, hardlink, thiết bị… đều bỏ qua.
+    // Directories, symlinks, hardlinks, devices… are skipped.
   }
 }
 
 function unzip(buf, col) {
-  // Tìm End Of Central Directory.
+  // Find the End Of Central Directory.
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
     if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   }
-  if (eocd < 0) throw new HttpError(400, 'File zip không hợp lệ.');
+  if (eocd < 0) throw new HttpError(400, 'Invalid zip file.');
   const count = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
   for (let n = 0; n < count; n++) {
-    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw new HttpError(400, 'File zip bị hỏng.');
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw new HttpError(400, 'Corrupt zip file.');
     const flags = buf.readUInt16LE(p + 8);
     const method = buf.readUInt16LE(p + 10);
     const csize = buf.readUInt32LE(p + 20);
@@ -113,23 +113,23 @@ function unzip(buf, col) {
     p += 46 + nlen + xlen + clen;
     if (name.endsWith('/')) continue;
     if (((extAttr >>> 16) & 0o170000) === 0o120000) continue; // symlink
-    if (flags & 1) throw new HttpError(400, 'Không hỗ trợ zip có mật khẩu.');
-    if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) throw new HttpError(400, 'File zip bị hỏng.');
+    if (flags & 1) throw new HttpError(400, 'Password-protected zips are not supported.');
+    if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) throw new HttpError(400, 'Corrupt zip file.');
     const dataStart = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const raw = buf.subarray(dataStart, dataStart + csize);
     const room = col.limits.maxBytes - col.bytes;
-    if (usize > room) throw new HttpError(413, `Mã nguồn quá lớn (tối đa ${Math.round(col.limits.maxBytes / 1048576)} MB).`);
+    if (usize > room) throw new HttpError(413, `Source too large (max ${Math.round(col.limits.maxBytes / 1048576)} MB).`);
     let data;
     if (method === 0) data = Buffer.from(raw);
     else if (method === 8) {
       try { data = zlib.inflateRawSync(raw, { maxOutputLength: Math.max(1, room) }); }
-      catch { throw new HttpError(413, 'Mã nguồn quá lớn hoặc zip bị hỏng.'); }
-    } else throw new HttpError(400, `Không hỗ trợ kiểu nén zip ${method}.`);
+      catch { throw new HttpError(413, 'Source too large or corrupt zip.'); }
+    } else throw new HttpError(400, `Unsupported zip compression method ${method}.`);
     col.add(name, data);
   }
 }
 
-/** Nếu mọi file cùng nằm trong một thư mục gốc (vd repo-main/) thì bỏ thư mục đó. */
+/** If every file sits in one top folder (e.g. repo-main/), strip that folder. */
 function stripCommonRoot(files) {
   const keys = [...files.keys()];
   if (!keys.length) return files;
@@ -141,7 +141,7 @@ function stripCommonRoot(files) {
 }
 
 /**
- * @param {Buffer} buf  nội dung file nén
+ * @param {Buffer} buf  archive contents
  * @param {{maxFiles:number, maxBytes:number}} limits
  * @returns {{files: Map<string,Buffer>, bytes:number, meta:object}}
  */
@@ -150,21 +150,21 @@ async function extract(buf, limits) {
   let data = buf;
   if (buf[0] === 0x1f && buf[1] === 0x8b) {
     try { data = await gunzip(buf, { maxOutputLength: limits.maxBytes + 64 * 1024 * 1024 }); }
-    catch { throw new HttpError(413, 'File nén quá lớn hoặc bị hỏng.'); }
+    catch { throw new HttpError(413, 'Archive too large or corrupt.'); }
   }
-  if (data.length < 4) throw new HttpError(400, 'File nén rỗng.');
+  if (data.length < 4) throw new HttpError(400, 'Empty archive.');
   if (data.readUInt32LE(0) === 0x04034b50 || data.readUInt32LE(0) === 0x06054b50) unzip(data, col);
   else if (data.length >= 512 && data.toString('latin1', 257, 262) === 'ustar') untar(data, col);
-  else throw new HttpError(400, 'Chỉ hỗ trợ .zip, .tar hoặc .tar.gz.');
+  else throw new HttpError(400, 'Only .zip, .tar and .tar.gz are supported.');
   return { files: stripCommonRoot(col.files), bytes: col.bytes, meta: col.meta };
 }
 
 
 /**
- * Giải nén tarball GitHub theo luồng: tải tới đâu giải nén tới đó, chỉ giữ file nằm trong
- * thư mục `rootDir` (nếu có). Nhờ vậy repo lớn vẫn deploy được một thư mục con nhỏ.
- * Bỏ thư mục gốc kiểu "owner-repo-sha/" của GitHub.
- * @param body  ReadableStream (fetch Response.body) của file .tar.gz
+ * Stream-extract a GitHub tarball as it downloads, keeping only files inside
+ * `rootDir` (if set), so a small subfolder of a large repo can still be deployed.
+ * Strips GitHub's "owner-repo-sha/" top folder.
+ * @param body  ReadableStream (fetch Response.body) of the .tar.gz
  * @param opts {maxFiles, maxBytes, maxDownload, rootDir, onProgress}
  */
 async function extractGithubStream(body, opts) {
@@ -205,14 +205,14 @@ async function extractGithubStream(body, opts) {
         let finalName = name;
         if (type === '0' || type === '\0' || type === '7') {
           finalName = pax.path || longName || name;
-          // Bỏ thư mục gốc "owner-repo-sha/".
+          // Strip the "owner-repo-sha/" top folder.
           const rel = finalName.replace(/^[^/]*\//, '');
           if (!pre || rel.startsWith(pre)) { keep = true; finalName = rel.slice(pre.length); }
           scanned++;
         }
         if (type !== 'x' && type !== 'g' && type !== 'L') { pax = {}; longName = null; }
         const isMeta = type === 'x' || type === 'g' || type === 'L';
-        if (isMeta && size > 1024 * 1024) throw new HttpError(400, 'File tar bị hỏng.');
+        if (isMeta && size > 1024 * 1024) throw new HttpError(400, 'Corrupt tar file.');
         state = { remaining: size, pad: (512 - (size % 512)) % 512, keep: keep || isMeta, name: finalName, chunks: [], type };
         if (size === 0) { state.remaining = 0; }
       }
@@ -243,12 +243,12 @@ async function extractGithubStream(body, opts) {
       } catch (e) { gunzip.destroy(e); }
     });
     gunzip.on('end', resolve);
-    gunzip.on('error', (e) => reject(e instanceof HttpError ? e : new HttpError(400, 'File nén từ GitHub bị hỏng.')));
+    gunzip.on('error', (e) => reject(e instanceof HttpError ? e : new HttpError(400, 'Corrupt archive from GitHub.')));
   });
   try {
     for await (const chunk of body) {
       downloaded += chunk.length;
-      if (downloaded > opts.maxDownload) throw new HttpError(413, `Repo quá lớn để tải (tối đa ${Math.round(opts.maxDownload / 1048576)} MB sau khi nén).`);
+      if (downloaded > opts.maxDownload) throw new HttpError(413, `Repo too large to download (max ${Math.round(opts.maxDownload / 1048576)} MB compressed).`);
       if (!gunzip.write(chunk)) await new Promise((r) => gunzip.once('drain', r));
       if (gunzip.destroyed) break;
     }

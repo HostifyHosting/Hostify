@@ -1,6 +1,6 @@
 'use strict';
-// Tài khoản + phiên đăng nhập. Mật khẩu băm scrypt; cookie phiên chỉ chứa token ngẫu nhiên,
-// DB chỉ lưu SHA-256 của token.
+// Accounts and sessions. Passwords are hashed with scrypt; the session cookie holds a random token
+// and the database only stores its SHA-256.
 const crypto = require('crypto');
 const { promisify } = require('util');
 const config = require('./config');
@@ -18,7 +18,7 @@ async function hashPassword(pw) {
   const key = await scrypt(pw.normalize('NFKC'), salt, 32, SCRYPT);
   return `scrypt$${SCRYPT.N}$${salt.toString('base64')}$${key.toString('base64')}`;
 }
-// Hash giả để thời gian kiểm tra như nhau dù email không tồn tại.
+// Dummy hash so the check takes the same time even when the email does not exist.
 let dummyHash = null;
 hashPassword(crypto.randomBytes(12).toString('hex')).then((h) => { dummyHash = h; });
 
@@ -32,12 +32,12 @@ async function verifyPassword(pw, stored) {
 
 function validateEmail(email) {
   const e = String(email || '').trim().toLowerCase();
-  if (e.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) throw new HttpError(400, 'Email không hợp lệ.', 'email');
+  if (e.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) throw new HttpError(400, 'Invalid email address.', 'email');
   return e;
 }
 function validatePassword(pw) {
-  if (typeof pw !== 'string' || pw.length < 8) throw new HttpError(400, 'Mật khẩu cần ít nhất 8 ký tự.', 'password');
-  if (pw.length > 200) throw new HttpError(400, 'Mật khẩu quá dài.', 'password');
+  if (typeof pw !== 'string' || pw.length < 8) throw new HttpError(400, 'Password must be at least 8 characters.', 'password');
+  if (pw.length > 200) throw new HttpError(400, 'Password is too long.', 'password');
   return pw;
 }
 
@@ -55,7 +55,7 @@ function publicUser(u) {
   };
 }
 
-// ---- Phiên ----
+// ---- Sessions ----
 function isSecure(req) {
   return req.secure || (config.publicOrigin || '').startsWith('https:');
 }
@@ -89,7 +89,7 @@ function destroySession(req, res) {
   setCookie(res, req, '', 0);
 }
 
-/** Gắn req.user (nếu có) và gia hạn phiên trượt. */
+/** Attach req.user (if any) and extend the sliding session. */
 function loadUser(req, res, next) {
   req.user = null;
   const token = readCookie(req);
@@ -105,7 +105,7 @@ function loadUser(req, res, next) {
   }
   req.user = row;
   req.sessionHash = h;
-  // Gia hạn tối đa 1 lần/giờ để đỡ ghi DB.
+  // Extend at most once an hour to save database writes.
   if (now - row.last_seen > 3600 * 1000) {
     run('UPDATE sessions SET last_seen = ?, expires_at = ? WHERE token_hash = ?', now, now + SESSION_MS, h);
     setCookie(res, req, token, SESSION_MS);
@@ -114,17 +114,17 @@ function loadUser(req, res, next) {
 }
 
 function requireUser(req, res, next) {
-  if (!req.user) return res.status(401).json({ error: 'Bạn cần đăng nhập.' });
+  if (!req.user) return res.status(401).json({ error: 'Please sign in.' });
   next();
 }
 function requireAdmin(req, res, next) {
-  if (!isAdmin(req.user)) return res.status(403).json({ error: 'Chỉ admin.' });
+  if (!isAdmin(req.user)) return res.status(403).json({ error: 'Admins only.' });
   next();
 }
 
 /**
- * Chống CSRF cho request đổi dữ liệu: cookie SameSite=Lax + bắt buộc Origin trùng host
- * (trình duyệt luôn gửi Origin cho POST/PUT/DELETE fetch).
+ * CSRF protection for state-changing requests: SameSite=Lax cookie + Origin must match the host
+ * (browsers always send Origin for POST/PUT/DELETE fetches).
  */
 function csrf(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
@@ -133,7 +133,7 @@ function csrf(req, res, next) {
   if (config.publicOrigin) allowed.add(new URL(config.publicOrigin).host);
   let ok = false;
   try { ok = Boolean(origin) && allowed.has(new URL(origin).host); } catch { ok = false; }
-  if (!ok) return res.status(403).json({ error: 'Yêu cầu bị chặn (CSRF).' });
+  if (!ok) return res.status(403).json({ error: 'Request blocked (CSRF).' });
   next();
 }
 
@@ -142,7 +142,7 @@ function sessionsOf(userId, currentHash) {
     .map((s) => ({ id: s.token_hash.slice(0, 16), current: s.token_hash === currentHash, createdAt: s.created_at, lastSeen: s.last_seen, userAgent: s.user_agent }));
 }
 
-// Phiên bản Điều khoản + Chính sách hiện hành. Đổi giá trị này khi sửa nội dung, người dùng sẽ phải đồng ý lại.
+// Current Terms + Privacy version. Change it when the content changes and users must accept again.
 const TERMS_VERSION = '2026-12-06';
 
 function createUser({ email, name, passwordHash, githubId, githubLogin, githubToken }) {

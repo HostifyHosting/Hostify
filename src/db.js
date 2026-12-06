@@ -1,11 +1,11 @@
 'use strict';
-// Cơ sở dữ liệu SQLite cục bộ (node:sqlite có sẵn từ Node 22.13). Tất cả nằm trong data/hostify.db.
+// Local SQLite database (node:sqlite, built into Node 22.13+). Everything lives in data/hostify.db.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const config = require('./config');
 
-process.removeAllListeners('warning'); // ẩn ExperimentalWarning của node:sqlite trên một số bản Node
+process.removeAllListeners('warning'); // hide node:sqlite's ExperimentalWarning on some Node versions
 process.on('warning', (w) => { if (w.name !== 'ExperimentalWarning') console.warn(w); });
 const { DatabaseSync } = require('node:sqlite');
 
@@ -102,13 +102,13 @@ CREATE TABLE IF NOT EXISTS fn_logs (
 CREATE INDEX IF NOT EXISTS fn_logs_project ON fn_logs(project_id, id);
 `);
 
-// Thêm cột cho DB tạo từ bản cũ.
+// Add columns to databases created by older versions.
 const userCols = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
 if (!userCols.has('terms_version')) db.exec('ALTER TABLE users ADD COLUMN terms_version TEXT');
 if (!userCols.has('terms_accepted_at')) db.exec('ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER');
-// Quyền chạy lệnh build (npm install / npm run build) trên server.
+// Permission to run builds (npm install / npm run build) without the sandbox.
 if (!userCols.has('can_build')) db.exec('ALTER TABLE users ADD COLUMN can_build INTEGER NOT NULL DEFAULT 0');
-// Domain gốc của project (NULL = domain mặc định).
+// Project base domain (NULL = default domain).
 const projectCols = new Set(db.prepare('PRAGMA table_info(projects)').all().map((c) => c.name));
 if (!projectCols.has('domain')) db.exec('ALTER TABLE projects ADD COLUMN domain TEXT');
 db.exec(`
@@ -126,7 +126,7 @@ CREATE TABLE IF NOT EXISTS custom_domains (
 CREATE INDEX IF NOT EXISTS custom_domains_project ON custom_domains(project_id);
 `);
 
-/** Câu lệnh đã chuẩn bị, cache theo SQL. */
+/** Prepared statements, cached by SQL text. */
 const cache = new Map();
 function stmt(sql) {
   let s = cache.get(sql);
@@ -141,7 +141,7 @@ function tx(fn) {
   try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
-// ---- Khoá bí mật của server (mã hoá token GitHub, biến môi trường) ----
+// ---- Server secret key (encrypts GitHub tokens and environment variables) ----
 const keyFile = path.join(config.dataRoot, 'secret.key');
 let secret;
 if (process.env.SECRET_KEY) secret = crypto.createHash('sha256').update(process.env.SECRET_KEY).digest();

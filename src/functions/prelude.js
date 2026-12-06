@@ -1,6 +1,6 @@
-// Mã này chạy BÊN TRONG sandbox QuickJS, trước code của người dùng.
-// Nó dựng các API quen thuộc (Response, Headers, URL, fetch, console, setTimeout, TextEncoder…)
-// dựa trên vài hàm host: __host_call (async), __host_sync (sync), __host_log.
+// This code runs INSIDE the QuickJS sandbox, before user code.
+// It builds familiar APIs (Response, Headers, URL, fetch, console, setTimeout, TextEncoder…)
+// on top of a few host functions: __host_call (async), __host_sync (sync), __host_log.
 /* eslint-disable */
 module.exports = String.raw`
 (function () {
@@ -66,7 +66,7 @@ module.exports = String.raw`
     }
     return s;
   }
-  // Chuỗi "byte" (mỗi ký tự 0–255) <-> Uint8Array, dùng để chuyển nhị phân qua cầu JSON.
+  // "Byte" strings (each char 0–255) <-> Uint8Array, for passing binary over the JSON bridge.
   function bytesToBin(u8) { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return s; }
   function binToBytes(s) { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; }
   function toBytes(v) {
@@ -88,7 +88,7 @@ module.exports = String.raw`
     return id;
   };
   g.clearTimeout = function (id) { cancelled.add(id); };
-  g.setInterval = function () { throw new Error('setInterval không được hỗ trợ trong serverless function.'); };
+  g.setInterval = function () { throw new Error('setInterval is not supported in serverless functions.'); };
   g.clearInterval = g.clearTimeout;
   g.queueMicrotask = function (fn) { Promise.resolve().then(fn); };
 
@@ -101,7 +101,7 @@ module.exports = String.raw`
       for (let i = 0; i < u8.length; i++) u8[i] = bin.charCodeAt(i);
       return arr;
     },
-    // Tiện ích riêng của Hostify (đồng bộ): crypto.hash('sha256', data, 'hex'|'base64')
+    // Hostify extra (sync): crypto.hash('sha256', data, 'hex'|'base64')
     hash: function (alg, data, enc) { return sync('hash', { alg: alg, data: bytesToBin(toBytes(data)), enc: enc || 'hex' }); },
     hmac: function (alg, key, data, enc) { return sync('hmac', { alg: alg, key: bytesToBin(toBytes(key)), data: bytesToBin(toBytes(data)), enc: enc || 'hex' }); },
     timingSafeEqual: function (a, b) { a = String(a); b = String(b); if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; },
@@ -167,7 +167,7 @@ module.exports = String.raw`
   }
   g.URL = URL;
 
-  // ---- Headers (dùng được cả kiểu headers.get('x') lẫn headers['x']) ----
+  // ---- Headers (both headers.get('x') and headers['x'] work) ----
   class Headers {
     constructor(init) {
       if (!init) return;
@@ -188,7 +188,7 @@ module.exports = String.raw`
   }
   g.Headers = Headers;
 
-  // ---- Body (dùng chung cho Request / Response) ----
+  // ---- Body (shared by Request / Response) ----
   function bodyInit(body, headers) {
     if (body == null) return { bin: null };
     if (typeof body === 'string') { if (!headers.has('content-type')) headers.set('content-type', 'text/plain; charset=utf-8'); return { text: body }; }
@@ -241,7 +241,7 @@ module.exports = String.raw`
   }
   g.Request = Request;
 
-  // ---- fetch (đi qua host: chặn IP nội bộ, giới hạn số lần / dung lượng / thời gian) ----
+  // ---- fetch (through the host: blocks private IPs, limits count / size / time) ----
   g.fetch = function (input, init) {
     let req;
     try { req = input instanceof Request && !init ? input : new Request(input instanceof Request ? input.url : input, Object.assign({}, input instanceof Request ? { method: input.method, headers: input.headers } : {}, init || {})); }
@@ -255,7 +255,7 @@ module.exports = String.raw`
   const kv = {
     get: function (key) { return call('kv.get', { key: String(key) }).then((v) => (v == null ? null : JSON.parse(v))); },
     set: function (key, value, opts) {
-      if (value === undefined) return Promise.reject(new Error('kv.set: value không được là undefined'));
+      if (value === undefined) return Promise.reject(new Error('kv.set: value cannot be undefined'));
       return call('kv.set', { key: String(key), value: JSON.stringify(value), ttl: opts && opts.ttl ? Number(opts.ttl) : null }).then(() => undefined);
     },
     delete: function (key) { return call('kv.delete', { key: String(key) }); },
@@ -268,7 +268,7 @@ module.exports = String.raw`
   g.Hostify = Object.freeze({ kv: Object.freeze(kv), env: env });
   g.global = g; g.self = g;
 
-  // ---- CommonJS require (chỉ file trong project) ----
+  // ---- CommonJS require (project files only) ----
   const cjsCache = Object.create(null);
   function makeRequire(from) {
     return function require(spec) {
@@ -286,7 +286,7 @@ module.exports = String.raw`
   }
   g.__makeRequire = makeRequire;
 
-  // ---- Gọi handler ----
+  // ---- Call the handler ----
   function parseCookies(h) {
     const out = {};
     (h || '').split(';').forEach((p) => { const i = p.indexOf('='); if (i > 0) out[p.slice(0, i).trim()] = dec(p.slice(i + 1).trim()); });
@@ -308,7 +308,7 @@ module.exports = String.raw`
     return { status: res.status, headers: headers, body: res._bin != null ? res._bin : res._text != null ? res._text : null, bin: res._bin != null };
   }
 
-  // Đối tượng res kiểu Node/Express cho handler (req, res).
+  // Node/Express-style res object for (req, res) handlers.
   function nodeRes(done) {
     const headers = new Headers();
     const chunks = [];
@@ -342,7 +342,7 @@ module.exports = String.raw`
       const allowed = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].filter((k) => typeof m[k] === 'function');
       return JSON.stringify(serialize(allowed.length
         ? new Response('Method Not Allowed', { status: 405, headers: { allow: allowed.join(', ') } })
-        : new Response('Function chưa export handler (export default hoặc export function GET/POST…).', { status: 500 })));
+        : new Response('The function does not export a handler (export default or export function GET/POST…).', { status: 500 })));
     }
     const headers = new Headers(input.headers);
     const url = new URL(input.url);
@@ -354,7 +354,7 @@ module.exports = String.raw`
 
     let result;
     if (handler.length >= 2) {
-      // Kiểu Vercel/Express: (req, res)
+      // Vercel/Express style: (req, res)
       const ct = headers.get('content-type') || '';
       let body = input.body == null ? undefined : input.bin ? binToBytes(input.body) : input.body;
       if (typeof body === 'string' && /application\/json/i.test(ct)) { try { body = JSON.parse(body); } catch (e) { body = undefined; } }

@@ -1,5 +1,5 @@
 'use strict';
-// Các hàm phía host mà sandbox được phép gọi: fetch (có chặn SSRF), KV, sleep, crypto, URL…
+// Host-side functions the sandbox may call: fetch (with SSRF protection), KV, sleep, crypto, URL…
 const fs = require('fs');
 const path = require('path');
 const net = require('net');
@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const config = require('../config');
 const { get, all, run } = require('../db');
 
-// ---- Chặn SSRF: không cho function gọi vào mạng nội bộ / chính máy chủ ----
+// ---- SSRF protection: functions cannot call private networks or the server itself ----
 const blocked = new net.BlockList();
 for (const [a, p] of [
   ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
@@ -35,7 +35,7 @@ function safeLookup(hostname, options, cb) {
   dns.lookup(hostname, { all: true }, (err, addrs) => {
     if (err) return cb(err);
     const ok = addrs.filter((a) => !isBlocked(a.address));
-    if (!ok.length) return cb(Object.assign(new Error(`Không được phép gọi tới địa chỉ nội bộ (${hostname}).`), { code: 'EBLOCKED' }));
+    if (!ok.length) return cb(Object.assign(new Error(`Requests to private addresses are not allowed (${hostname}).`), { code: 'EBLOCKED' }));
     if (options && options.all) return cb(null, ok);
     cb(null, ok[0].address, ok[0].family);
   });
@@ -47,10 +47,10 @@ const BAD_REQ_HEADERS = new Set(['host', 'connection', 'content-length', 'transf
 function doRequest(urlStr, opts, msLeft) {
   return new Promise((resolve, reject) => {
     let url;
-    try { url = new URL(urlStr); } catch { return reject(new Error('URL không hợp lệ: ' + urlStr)); }
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return reject(new Error('fetch chỉ hỗ trợ http/https.'));
+    try { url = new URL(urlStr); } catch { return reject(new Error('Invalid URL: ' + urlStr)); }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return reject(new Error('fetch only supports http/https.'));
     if (net.isIP(url.hostname.replace(/^\[|\]$/g, '')) && isBlocked(url.hostname.replace(/^\[|\]$/g, ''))) {
-      return reject(new Error('Không được phép gọi tới địa chỉ nội bộ.'));
+      return reject(new Error('Requests to private addresses are not allowed.'));
     }
     const lib = url.protocol === 'https:' ? https : http;
     const headers = {};
@@ -65,13 +65,13 @@ function doRequest(urlStr, opts, msLeft) {
       let total = 0;
       res.on('data', (c) => {
         total += c.length;
-        if (total > MAX_FETCH_BYTES) { req.destroy(new Error('Phản hồi fetch quá lớn (tối đa 25 MB).')); return; }
+        if (total > MAX_FETCH_BYTES) { req.destroy(new Error('fetch response too large (max 25 MB).')); return; }
         chunks.push(c);
       });
       res.on('end', () => resolve({ status: res.statusCode, statusText: res.statusMessage || '', headers: res.headers, body: Buffer.concat(chunks) }));
       res.on('error', reject);
     });
-    req.on('timeout', () => req.destroy(new Error('fetch quá thời gian.')));
+    req.on('timeout', () => req.destroy(new Error('fetch timed out.')));
     req.on('error', reject);
     if (body) req.write(body);
     req.end();
@@ -84,13 +84,13 @@ function create({ projectId, deadline, root, resolveInside, depth = 0 }) {
   const timers = new Set();
 
   async function fetchOp(a) {
-    if (++fetches > config.fnFetchLimit) throw new Error(`Mỗi lần chạy chỉ được fetch tối đa ${config.fnFetchLimit} lần.`);
+    if (++fetches > config.fnFetchLimit) throw new Error(`At most ${config.fnFetchLimit} fetches per invocation.`);
     let url = a.url;
     let method = a.method || 'GET';
     let body = a.body;
     for (let hop = 0; hop <= 5; hop++) {
       const left = deadline - Date.now();
-      if (left <= 0) throw new Error('Hết thời gian.');
+      if (left <= 0) throw new Error('Out of time.');
       const r = await doRequest(url, { method, headers: a.headers, body, depth }, Math.min(left, 15000));
       if ([301, 302, 303, 307, 308].includes(r.status) && r.headers.location && hop < 5) {
         url = new URL(r.headers.location, url).href;
@@ -101,7 +101,7 @@ function create({ projectId, deadline, root, resolveInside, depth = 0 }) {
       for (const [k, v] of Object.entries(r.headers)) for (const x of [].concat(v)) headers.push([k, String(x)]);
       return { status: r.status, statusText: r.statusText, headers, body: r.body.toString('latin1'), url, redirected: hop > 0 };
     }
-    throw new Error('Quá nhiều lần chuyển hướng.');
+    throw new Error('Too many redirects.');
   }
 
   function kvGet({ key }) {
@@ -111,14 +111,14 @@ function create({ projectId, deadline, root, resolveInside, depth = 0 }) {
     return row.value;
   }
   function checkKey(key) {
-    if (!key || Buffer.byteLength(key) > 512) throw new Error('Key KV phải dài 1–512 byte.');
+    if (!key || Buffer.byteLength(key) > 512) throw new Error('KV keys must be 1–512 bytes.');
   }
   function kvSet({ key, value, ttl }) {
     checkKey(key);
     const size = Buffer.byteLength(key) + Buffer.byteLength(value);
-    if (Buffer.byteLength(value) > 256 * 1024) throw new Error('Giá trị KV tối đa 256 KB.');
+    if (Buffer.byteLength(value) > 256 * 1024) throw new Error('KV values are limited to 256 KB.');
     const used = get('SELECT COALESCE(SUM(size),0) AS n FROM kv WHERE project_id = ? AND key != ?', projectId, key).n;
-    if (used + size > config.kvQuotaBytes) throw new Error(`KV đã đầy (tối đa ${Math.round(config.kvQuotaBytes / 1048576)} MB mỗi project).`);
+    if (used + size > config.kvQuotaBytes) throw new Error(`KV storage is full (max ${Math.round(config.kvQuotaBytes / 1048576)} MB per project).`);
     const exp = ttl && ttl > 0 ? Date.now() + ttl * 1000 : null;
     run(`INSERT INTO kv (project_id, key, value, size, expires_at, updated_at) VALUES (?,?,?,?,?,?)
          ON CONFLICT(project_id, key) DO UPDATE SET value = excluded.value, size = excluded.size, expires_at = excluded.expires_at, updated_at = excluded.updated_at`,
@@ -158,7 +158,7 @@ function create({ projectId, deadline, root, resolveInside, depth = 0 }) {
     uuid: () => crypto.randomUUID(),
     random: (n) => crypto.randomBytes(Math.min(Math.max(Number(n) || 0, 0), 65536)).toString('latin1'),
     btoa: (s) => {
-      if (/[^\x00-\xff]/.test(s)) throw new Error('btoa: chuỗi có ký tự ngoài Latin1.');
+      if (/[^\x00-\xff]/.test(s)) throw new Error('btoa: string contains characters outside Latin1.');
       return Buffer.from(s, 'latin1').toString('base64');
     },
     atob: (s) => Buffer.from(String(s).replace(/\s+/g, ''), 'base64').toString('latin1'),
@@ -170,7 +170,7 @@ function create({ projectId, deadline, root, resolveInside, depth = 0 }) {
     },
     resolve: ({ from, spec }) => {
       const r = resolveInside(root, String(from).replace(/^\/+/, ''), spec);
-      if (!r) throw new Error(spec.startsWith('.') || spec.startsWith('/') ? `Không tìm thấy module "${spec}"` : `Không hỗ trợ package "${spec}" (chỉ require được file trong project và "hostify").`);
+      if (!r) throw new Error(spec.startsWith('.') || spec.startsWith('/') ? `Module "${spec}" not found` : `Package "${spec}" is not supported (only project files and "hostify" can be required).`);
       return { path: r, source: fs.readFileSync(path.join(root, r), 'utf8'), json: r.endsWith('.json') };
     },
   };
@@ -179,15 +179,15 @@ function create({ projectId, deadline, root, resolveInside, depth = 0 }) {
     async call(op, args) {
       try {
         if (closed) throw new Error('closed');
-        if (!ops[op]) throw new Error('Thao tác không hỗ trợ: ' + op);
+        if (!ops[op]) throw new Error('Unsupported operation: ' + op);
         return { ok: true, value: await ops[op](args) };
       } catch (e) {
-        return { ok: false, error: e.code === 'ENOTFOUND' ? 'Không phân giải được tên miền.' : String(e.message || e) };
+        return { ok: false, error: e.code === 'ENOTFOUND' ? 'Could not resolve the hostname.' : String(e.message || e) };
       }
     },
     sync(op, args) {
       try {
-        if (!syncOps[op]) throw new Error('Thao tác không hỗ trợ: ' + op);
+        if (!syncOps[op]) throw new Error('Unsupported operation: ' + op);
         return JSON.stringify({ ok: true, value: syncOps[op](args) });
       } catch (e) {
         return JSON.stringify({ ok: false, error: String(e.message || e) });
@@ -201,7 +201,7 @@ function create({ projectId, deadline, root, resolveInside, depth = 0 }) {
   };
 }
 
-// Dọn KV hết hạn định kỳ.
+// Periodically purge expired KV entries.
 setInterval(() => run('DELETE FROM kv WHERE expires_at IS NOT NULL AND expires_at < ?', Date.now()), 10 * 60 * 1000).unref();
 
 module.exports = { create, isBlocked };

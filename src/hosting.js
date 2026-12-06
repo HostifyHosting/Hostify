@@ -1,7 +1,7 @@
 'use strict';
-// Phục vụ project theo subdomain: <slug>.<domain gốc> (production), <slug>--<id8>.<domain gốc> (preview)
-// và domain riêng đã xác minh của người dùng.
-// Thứ tự: redirects → /api/* (serverless function) → rewrites → file tĩnh → SPA / 404.html.
+// Serves projects by subdomain: <slug>.<base domain> (production), <slug>--<id8>.<base domain> (preview)
+// and users' verified custom domains.
+// Order: redirects → /api/* (serverless functions) → rewrites → static files → SPA / 404.html.
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
@@ -19,7 +19,7 @@ const runningByProject = new Map();
 
 const normHost = (h) => String(h || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
 
-/** Tách slug (+ tiền tố deployment) từ Host header; null nếu không phải domain project. */
+/** Extract the slug (+ deployment prefix) from the Host header; null if not a project domain. */
 function parseHost(hostHeader) {
   const host = normHost(hostHeader);
   const m = domains.matchPlatformHost(host);
@@ -30,7 +30,7 @@ function parseHost(hostHeader) {
   return i < 0 ? { slug: label, prefix: null, domain: m.domain } : { slug: label.slice(0, i), prefix: label.slice(i + 2), domain: m.domain };
 }
 
-// Cache cấu hình đã parse theo deployment.
+// Parsed config cache, per deployment.
 const depCache = new Map();
 function loadDeployment(id) {
   let d = depCache.get(id);
@@ -56,19 +56,19 @@ function loadDeployment(id) {
 
 function page(res, status, title, text) {
   res.status(status).set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).send(`<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${title}</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${title}</title>
 <style>:root{color-scheme:light dark;--bg:#fafafa;--fg:#18181b;--mut:#52525b;--card:#fff;--bd:#e4e4e7}@media(prefers-color-scheme:dark){:root{--bg:#09090b;--fg:#fafafa;--mut:#a1a1aa;--card:#18181b;--bd:#27272a}}
 body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg)}
 main{max-width:28rem;margin:1.5rem;padding:2rem;border:1px solid var(--bd);border-radius:12px;background:var(--card)}
 h1{margin:0 0 .5rem;font-size:1.25rem}p{margin:0;color:var(--mut)}small{display:block;margin-top:1.5rem;color:var(--mut)}a{color:inherit}</style></head>
-<body><main><h1>${title}</h1><p>${text}</p><small>Được host bởi <a href="${config.publicOrigin || '/'}">Hostify</a></small></main></body></html>`);
+<body><main><h1>${title}</h1><p>${text}</p><small>Hosted on <a href="${config.publicOrigin || '/'}">Hostify</a></small></main></body></html>`);
 }
 
 function safeDecode(p) {
   try { return decodeURIComponent(p); } catch { return null; }
 }
 
-/** Tìm file tĩnh; trả về đường dẫn tuyệt đối hoặc null. */
+/** Find a static file; returns its absolute path or null. */
 function findStatic(d, pathname) {
   const rel = pathname.replace(/^\/+/, '');
   const segs = rel.split('/').filter(Boolean);
@@ -81,7 +81,7 @@ function findStatic(d, pathname) {
     try {
       const st = fs.lstatSync(t);
       if (st.isFile()) return t;
-    } catch { /* tiếp */ }
+    } catch { /* next */ }
   }
   return null;
 }
@@ -94,11 +94,11 @@ function sendStatic(req, res, d, file, status = 200) {
   const isHtml = file.endsWith('.html');
   res.status(status);
   res.sendFile(file, {
-    dotfiles: 'allow', // đã lọc ở findStatic; thư mục data/ có thể nằm dưới thư mục ẩn
+    dotfiles: 'allow', // already filtered in findStatic; data/ may live under a hidden folder
     lastModified: true,
     etag: status === 200,
     headers: { 'Cache-Control': isHtml ? 'public, max-age=0, must-revalidate' : 'public, max-age=3600' },
-  }, (err) => { if (err && !res.headersSent) page(res, 404, 'Không tìm thấy', 'Trang này không tồn tại.'); });
+  }, (err) => { if (err && !res.headersSent) page(res, 404, 'Not found', 'This page does not exist.'); });
 }
 
 const TEXTUAL = /^(text\/|application\/(json|xml|javascript|x-www-form-urlencoded|graphql|ld\+json)|[^;]*\+json|[^;]*\+xml)/i;
@@ -107,12 +107,12 @@ const HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade',
 async function runFunction(req, res, project, d, match) {
   const ip = clientIp(req);
   const depth = Number(req.get('x-hostify-depth') || 0);
-  if (depth >= 3) return res.status(508).type('text').send('Function gọi lòng vòng quá nhiều tầng.');
+  if (depth >= 3) return res.status(508).type('text').send('Function call loop is too deep.');
   const wait = fnLimiter.hit(project.id + '|' + ip);
-  if (wait) return res.status(429).set('Retry-After', String(wait)).type('text').send('Quá nhiều yêu cầu, thử lại sau.');
+  if (wait) return res.status(429).set('Retry-After', String(wait)).type('text').send('Too many requests. Try again later.');
   const mine = runningByProject.get(project.id) || 0;
   if (runningTotal >= config.fnConcurrency || mine >= config.fnPerProjectConcurrency) {
-    return res.status(503).set('Retry-After', '2').type('text').send('Máy chủ đang bận, thử lại sau giây lát.');
+    return res.status(503).set('Retry-After', '2').type('text').send('Server is busy. Try again in a moment.');
   }
   runningTotal++;
   runningByProject.set(project.id, mine + 1);
@@ -130,7 +130,7 @@ async function runFunction(req, res, project, d, match) {
     headers.push(['x-forwarded-for', ip], ['x-real-ip', ip]);
     const env = { HOSTIFY: '1', HOSTIFY_URL: projectUrl(project), HOSTIFY_PROJECT: project.slug, HOSTIFY_DEPLOYMENT_ID: d.id };
     for (const row of all('SELECT key, value FROM env_vars WHERE project_id = ?', project.id)) {
-      try { env[row.key] = decrypt(row.value); } catch { /* khoá đổi */ }
+      try { env[row.key] = decrypt(row.value); } catch { /* key changed */ }
     }
     const proto = config.projectsScheme || req.protocol;
     const timeoutMs = Math.min(d.cfg.maxDuration ? d.cfg.maxDuration * 1000 : config.fnTimeoutMs, config.fnMaxTimeoutMs);
@@ -165,7 +165,7 @@ async function runFunction(req, res, project, d, match) {
   }
 
   if (result.error) {
-    return res.status(result.status).type('text').set('Cache-Control', 'no-store').send(result.status === 504 ? 'FUNCTION_TIMEOUT: ' + result.error : 'FUNCTION_ERROR: Function gặp lỗi. Xem log trong dashboard Hostify.');
+    return res.status(result.status).type('text').set('Cache-Control', 'no-store').send(result.status === 504 ? 'FUNCTION_TIMEOUT: ' + result.error : 'FUNCTION_ERROR: The function crashed. Check its logs in the Hostify dashboard.');
   }
   let status = Number(result.status);
   if (!Number.isInteger(status) || status < 200 || status > 599) status = 500;
@@ -174,7 +174,7 @@ async function runFunction(req, res, project, d, match) {
     const key = String(k).toLowerCase();
     if (HOP.has(key) || !/^[a-z0-9!#$%&'*+.^_`|~-]+$/.test(key)) continue;
     const val = String(v).replace(/[\r\n]/g, ' ');
-    // Cookie chỉ được đặt cho đúng subdomain của project (không cho Domain=… để tránh ảnh hưởng project khác).
+    // Cookies are scoped to the project's own subdomain (no Domain=… so other projects are unaffected).
     if (key === 'set-cookie') res.append('Set-Cookie', val.replace(/;\s*domain=[^;]*/gi, ''));
     else res.setHeader(k, val);
   }
@@ -185,14 +185,14 @@ async function runFunction(req, res, project, d, match) {
 
 const rawBody = express.raw({ type: () => true, limit: config.fnBodyBytes });
 
-/** Middleware: xử lý request nếu Host là domain project, ngược lại next(). */
+/** Middleware: handle the request if Host is a project domain, otherwise next(). */
 function hosting(req, res, next) {
   let h = parseHost(req.get('host'));
   let project;
   if (h) {
     project = get('SELECT * FROM projects WHERE slug = ?', h.slug);
   } else {
-    // Domain riêng của người dùng (đã xác minh) → bản production.
+    // User's verified custom domain → production deployment.
     const host = normHost(req.get('host'));
     const pid = host && domains.projectForCustomHost(host);
     if (!pid) return next();
@@ -202,9 +202,9 @@ function hosting(req, res, next) {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Hostify': 'project' });
   res.removeHeader('X-Powered-By');
 
-  if (!project) return page(res, 404, 'Không có project này', `Chưa có project nào tên “${h.slug}”.`);
-  if (project.disabled) return page(res, 451, 'Project đã bị tạm khoá', 'Project này đã bị quản trị viên tạm khoá.');
-  // Project chọn domain gốc khác → chuyển về đúng domain (giữ đường dẫn).
+  if (!project) return page(res, 404, 'No such project', `There is no project named “${h.slug}”.`);
+  if (project.disabled) return page(res, 451, 'Project suspended', 'This project has been suspended by an administrator.');
+  // Project uses another base domain → redirect there (keeping the path).
   if (!h.custom && h.domain !== domains.effective(project)) {
     const label = h.prefix ? `${project.slug}--${h.prefix}` : project.slug;
     const port = config.projectsPort ? ':' + config.projectsPort : '';
@@ -213,18 +213,18 @@ function hosting(req, res, next) {
 
   let depId = project.production_id;
   if (h.prefix !== null) {
-    if (!/^[a-z0-9]{8}$/.test(h.prefix)) return page(res, 404, 'Không tìm thấy bản deploy', 'Địa chỉ bản xem trước không hợp lệ.');
+    if (!/^[a-z0-9]{8}$/.test(h.prefix)) return page(res, 404, 'Deployment not found', 'This preview address is invalid.');
     const row = get("SELECT id FROM deployments WHERE project_id = ? AND substr(id, 1, 8) = ? AND state = 'ready'", project.id, h.prefix);
-    if (!row) return page(res, 404, 'Không tìm thấy bản deploy', 'Bản deploy này không còn tồn tại.');
+    if (!row) return page(res, 404, 'Deployment not found', 'This deployment no longer exists.');
     depId = row.id;
     res.set('X-Robots-Tag', 'noindex');
   }
   const d = depId && loadDeployment(depId);
-  if (!d) return page(res, 404, 'Chưa có bản deploy', 'Project này chưa được deploy lần nào.');
+  if (!d) return page(res, 404, 'Not deployed yet', 'This project has not been deployed yet.');
 
   const rawPath = req.path;
   let pathname = safeDecode(rawPath);
-  if (pathname === null || pathname.includes('\0')) return page(res, 400, 'Đường dẫn không hợp lệ', 'Không đọc được đường dẫn này.');
+  if (pathname === null || pathname.includes('\0')) return page(res, 400, 'Invalid path', 'This path could not be read.');
 
   // 1. redirects
   for (const r of d.redirects) {
@@ -243,7 +243,7 @@ function hosting(req, res, next) {
     const match = routing.matchFunction(d.fns, p);
     if (!match) return false;
     rawBody(req, res, (err) => {
-      if (err) return res.status(err.status || 400).type('text').send(err.type === 'entity.too.large' ? `Body quá lớn (tối đa ${Math.round(config.fnBodyBytes / 1048576)} MB).` : 'Body không hợp lệ.');
+      if (err) return res.status(err.status || 400).type('text').send(err.type === 'entity.too.large' ? `Body too large (max ${Math.round(config.fnBodyBytes / 1048576)} MB).` : 'Invalid body.');
       runFunction(req, res, project, d, match).catch((e) => { console.error('[functions]', e); if (!res.headersSent) res.status(500).type('text').send('FUNCTION_ERROR'); });
     });
     return true;
@@ -253,16 +253,16 @@ function hosting(req, res, next) {
   if (tryFunction(pathname)) return;
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
-    if (pathname.startsWith('/api')) return res.status(404).json({ error: 'Không có function cho đường dẫn này.' });
+    if (pathname.startsWith('/api')) return res.status(404).json({ error: 'No function for this path.' });
     return res.status(405).set('Allow', 'GET, HEAD').type('text').send('Method Not Allowed');
   }
 
-  // 3. .html → URL gọn
+  // 3. .html → clean URLs
   if (d.cfg.cleanUrls && /\.html$/.test(pathname) && !pathname.endsWith('/index.html') && findStatic(d, pathname)) {
     return res.redirect(308, pathname.replace(/\.html$/, '') + (req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : ''));
   }
 
-  // 4. file tĩnh
+  // 4. static files
   let file = findStatic(d, pathname);
   if (!file) {
     // 5. rewrites
@@ -278,15 +278,15 @@ function hosting(req, res, next) {
   }
   if (file) return sendStatic(req, res, d, file);
 
-  if (pathname.startsWith('/api/') || pathname === '/api') return res.status(404).json({ error: 'Không có function cho đường dẫn này.' });
-  // 6. SPA fallback cho request trang (không phải file có đuôi)
+  if (pathname.startsWith('/api/') || pathname === '/api') return res.status(404).json({ error: 'No function for this path.' });
+  // 6. SPA fallback for page requests (not files with an extension)
   if (d.cfg.spa && !path.extname(pathname) && (req.get('accept') || '').includes('text/html')) {
     const spa = findStatic(d, '/' + d.cfg.spa);
     if (spa) return sendStatic(req, res, d, spa);
   }
   const custom = findStatic(d, '/404.html');
   if (custom) return sendStatic(req, res, d, custom, 404);
-  return page(res, 404, 'Không tìm thấy', 'Trang này không tồn tại trong project.');
+  return page(res, 404, 'Not found', 'This page does not exist in the project.');
 }
 
 module.exports = { hosting, parseHost };

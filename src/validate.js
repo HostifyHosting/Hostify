@@ -1,6 +1,6 @@
 'use strict';
 
-/** Lỗi có mã HTTP, trả về cho client dạng JSON { error, field? }. */
+/** Error with an HTTP status, sent to the client as JSON { error, field? }. */
 class HttpError extends Error {
   constructor(status, message, field) {
     super(message);

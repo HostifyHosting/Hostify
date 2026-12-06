@@ -1,8 +1,8 @@
-/* Hostify dashboard — không framework, không build. Mọi nội dung người dùng được gắn bằng textContent. */
+/* Hostify dashboard — no framework, no build step. All user content is set via textContent. */
 (function () {
   'use strict';
 
-  // ---------- Tiện ích DOM ----------
+  // ---------- DOM helpers ----------
   function h(tag, attrs) {
     const el = document.createElement(tag);
     if (attrs) {
@@ -73,11 +73,11 @@
     if (body instanceof Blob || body instanceof ArrayBuffer) { init.body = body; init.headers['content-type'] = 'application/octet-stream'; }
     else if (body !== undefined) { init.body = JSON.stringify(body); init.headers['content-type'] = 'application/json'; }
     let res;
-    try { res = await fetch(url, init); } catch (e) { throw Object.assign(new Error('Không kết nối được tới máy chủ.'), { network: true }); }
+    try { res = await fetch(url, init); } catch (e) { throw Object.assign(new Error('Could not reach the server.'), { network: true }); }
     let data = null;
     try { data = await res.json(); } catch (e) { data = null; }
-    if (res.status === 401 && !opts.allow401) { go('/login?next=' + encodeURIComponent(location.pathname)); throw new Error('Bạn cần đăng nhập.'); }
-    if (!res.ok) throw Object.assign(new Error((data && data.error) || 'Lỗi ' + res.status), { status: res.status, field: data && data.field });
+    if (res.status === 401 && !opts.allow401) { go('/login?next=' + encodeURIComponent(location.pathname)); throw new Error('Please sign in.'); }
+    if (!res.ok) throw Object.assign(new Error((data && data.error) || 'Error ' + res.status), { status: res.status, field: data && data.field });
     return data;
   }
 
@@ -89,17 +89,17 @@
   }
   function confirmDialog(opts) {
     return new Promise((resolve) => {
-      const input = opts.typeToConfirm ? h('input', { type: 'text', autocomplete: 'off', 'aria-label': 'Gõ để xác nhận' }) : null;
-      const ok = h('button', { class: 'btn ' + (opts.danger ? 'danger solid' : 'primary'), type: 'submit', disabled: Boolean(input) }, opts.ok || 'Đồng ý');
+      const input = opts.typeToConfirm ? h('input', { type: 'text', autocomplete: 'off', 'aria-label': 'Type to confirm' }) : null;
+      const ok = h('button', { class: 'btn ' + (opts.danger ? 'danger solid' : 'primary'), type: 'submit', disabled: Boolean(input) }, opts.ok || 'Confirm');
       const dlg = h('dialog', { 'aria-labelledby': 'dlg-t' },
         h('form', { method: 'dialog' },
           h('div', { class: 'card-body' },
             h('h2', { id: 'dlg-t', text: opts.title }),
             opts.text ? h('p', { class: 'muted', text: opts.text }) : null,
-            input ? h('div', { class: 'field' }, h('label', null, 'Gõ ', h('code', { text: opts.typeToConfirm }), ' để xác nhận'), input) : null,
+            input ? h('div', { class: 'field' }, h('label', null, 'Type ', h('code', { text: opts.typeToConfirm }), ' to confirm'), input) : null,
           ),
           h('div', { class: 'card-foot' }, h('span'), h('div', { class: 'row' },
-            h('button', { class: 'btn', type: 'button', onclick: () => { dlg.close(); } }, 'Huỷ'), ok)),
+            h('button', { class: 'btn', type: 'button', onclick: () => { dlg.close(); } }, 'Cancel'), ok)),
         ));
       if (input) input.addEventListener('input', () => { ok.disabled = input.value !== opts.typeToConfirm; });
       dlg.addEventListener('close', () => { const v = dlg.returnValue !== '' && (!input || input.value === opts.typeToConfirm); dlg.remove(); resolve(v ? (input ? input.value : true) : false); });
@@ -117,30 +117,30 @@
   }
 
   async function copy(text) {
-    try { await navigator.clipboard.writeText(text); toast('Đã sao chép.'); } catch (e) { toast('Không sao chép được, hãy chọn và copy thủ công.', 'error'); }
+    try { await navigator.clipboard.writeText(text); toast('Copied.'); } catch (e) { toast('Could not copy. Select the text and copy it manually.', 'error'); }
   }
 
-  // ---------- Định dạng ----------
+  // ---------- Formatting ----------
   function ago(ts) {
     if (!ts) return '—';
     const s = Math.round((Date.now() - ts) / 1000);
-    if (s < 45) return 'vừa xong';
-    if (s < 3600) return Math.round(s / 60) + ' phút trước';
-    if (s < 86400) return Math.round(s / 3600) + ' giờ trước';
-    if (s < 86400 * 30) return Math.round(s / 86400) + ' ngày trước';
-    return new Date(ts).toLocaleDateString('vi-VN');
+    if (s < 45) return 'just now';
+    if (s < 3600) return Math.round(s / 60) + 'm ago';
+    if (s < 86400) return Math.round(s / 3600) + 'h ago';
+    if (s < 86400 * 30) return Math.round(s / 86400) + 'd ago';
+    return new Date(ts).toLocaleDateString('en-US');
   }
-  const fullTime = (ts) => (ts ? new Date(ts).toLocaleString('vi-VN') : '');
+  const fullTime = (ts) => (ts ? new Date(ts).toLocaleString('en-US') : '');
   function bytes(n) {
     if (n < 1024) return n + ' B';
     if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
     return (n / 1048576).toFixed(1) + ' MB';
   }
-  const STATE = { ready: 'Sẵn sàng', error: 'Lỗi', building: 'Đang build', queued: 'Đang chờ' };
+  const STATE = { ready: 'Ready', error: 'Error', building: 'Building', queued: 'Queued' };
   const stateBadge = (s) => h('span', { class: 'badge ' + s, text: STATE[s] || s });
   const host = (url) => url.replace(/^https?:\/\//, '');
 
-  // ---------- Trạng thái ----------
+  // ---------- State ----------
   let me = null;
   let meta = { github: false, signup: true };
   const lim = (k, d) => (meta.limits && meta.limits[k] !== undefined ? meta.limits[k] : d);
@@ -167,9 +167,13 @@
   });
   window.addEventListener('popstate', render);
 
-  async function render() {
+  // Auto refresh (polling): re-render but keep the scroll position of the page and of log boxes.
+  const refresh = () => render({ keepScroll: true });
+
+  async function render(opts = {}) {
     clearInterval(pollTimer);
     pollTimer = null;
+    const keep = opts.keepScroll ? { y: window.scrollY, boxes: [...document.querySelectorAll('pre.log')].map((b) => ({ top: b.scrollTop, bottom: b.scrollHeight - b.scrollTop - b.clientHeight < 24 })) } : null;
     const path = location.pathname;
     for (const r of routes) {
       const m = r.re.exec(path);
@@ -185,12 +189,15 @@
       } catch (e) {
         root.replaceChildren(shell(h('div', { class: 'page' }, h('div', { class: 'alert error', role: 'alert' }, e.message))));
       }
-      window.scrollTo(0, 0);
+      if (keep) {
+        root.querySelectorAll('pre.log').forEach((b, i) => { const k = keep.boxes[i]; if (k) b.scrollTop = k.bottom ? b.scrollHeight : k.top; });
+        window.scrollTo(0, keep.y);
+      } else window.scrollTo(0, 0);
       const h1 = root.querySelector('h1');
       document.title = (h1 ? h1.textContent + ' · ' : '') + 'Hostify';
       return;
     }
-    document.getElementById('app').replaceChildren(shell(h('div', { class: 'page' }, h('h1', null, 'Không tìm thấy trang'), h('p', { class: 'muted' }, h('a', { href: '/dashboard' }, 'Về danh sách project')))));
+    document.getElementById('app').replaceChildren(shell(h('div', { class: 'page' }, h('h1', null, 'Page not found'), h('p', { class: 'muted' }, h('a', { href: '/dashboard' }, 'Back to projects')))));
   }
 
   // ---------- Khung ----------
@@ -200,15 +207,15 @@
   }
   function shell(content, active) {
     const pop = h('div', { class: 'menu-pop', role: 'menu', hidden: true });
-    const btn = h('button', { class: 'menu-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Tài khoản' }, h('span', { class: 'avatar', text: me ? initials(me) : '?' }));
+    const btn = h('button', { class: 'menu-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Account' }, h('span', { class: 'avatar', text: me ? initials(me) : '?' }));
     if (me) {
       append(pop, [
-        h('div', { class: 'who' }, h('div', { style: 'font-weight:600', text: me.name || me.github || 'Tài khoản' }), h('div', { class: 'muted truncate', text: me.email || ('@' + me.github) })),
-        h('a', { href: '/dashboard', role: 'menuitem' }, icon('folder'), 'Project'),
-        h('a', { href: '/dashboard/account', role: 'menuitem' }, icon('user'), 'Tài khoản'),
-        me.admin ? h('a', { href: '/dashboard/admin', role: 'menuitem' }, icon('shield'), 'Quản trị') : null,
+        h('div', { class: 'who' }, h('div', { style: 'font-weight:600', text: me.name || me.github || 'Account' }), h('div', { class: 'muted truncate', text: me.email || ('@' + me.github) })),
+        h('a', { href: '/dashboard', role: 'menuitem' }, icon('folder'), 'Projects'),
+        h('a', { href: '/dashboard/account', role: 'menuitem' }, icon('user'), 'Account'),
+        me.admin ? h('a', { href: '/dashboard/admin', role: 'menuitem' }, icon('shield'), 'Admin') : null,
         h('hr'),
-        h('button', { role: 'menuitem', type: 'button', onclick: logout }, icon('logout'), 'Đăng xuất'),
+        h('button', { role: 'menuitem', type: 'button', onclick: logout }, icon('logout'), 'Sign out'),
       ]);
     }
     const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
@@ -218,13 +225,13 @@
     const navLink = (href, label, key) => h('a', { href, 'aria-current': active === key ? 'page' : null }, label);
     return h('div', null,
       h('header', { class: 'topbar' }, h('div', { class: 'topbar-inner' },
-        h('a', { class: 'brand', href: '/', 'aria-label': 'Hostify, trang chủ' }, logo(), h('span', { class: 'hide-sm' }, 'Hostify')),
-        h('nav', { class: 'nav', 'aria-label': 'Chính' },
-          navLink('/dashboard', 'Project', 'projects'),
-          navLink('/dashboard/account', 'Tài khoản', 'account'),
-          me && me.admin ? navLink('/dashboard/admin', 'Quản trị', 'admin') : null),
+        h('a', { class: 'brand', href: '/', 'aria-label': 'Hostify home' }, logo(), h('span', { class: 'hide-sm' }, 'Hostify')),
+        h('nav', { class: 'nav', 'aria-label': 'Main' },
+          navLink('/dashboard', 'Projects', 'projects'),
+          navLink('/dashboard/account', 'Account', 'account'),
+          me && me.admin ? navLink('/dashboard/admin', 'Admin', 'admin') : null),
         h('div', { class: 'spacer' }),
-        h('a', { class: 'btn sm ghost hide-sm', href: '/docs' }, 'Tài liệu'),
+        h('a', { class: 'btn sm ghost hide-sm', href: '/docs' }, 'Docs'),
         h('div', { class: 'menu' }, btn, pop),
       )),
       h('main', { id: 'main' }, content));
@@ -233,7 +240,7 @@
   async function logout() {
     await api('POST', '/api/auth/logout', {}).catch(() => {});
     me = null;
-    toast('Đã đăng xuất.');
+    toast('Signed out.');
     go('/login');
   }
 
@@ -254,44 +261,44 @@
     }
   }
 
-  // ---------- Đăng nhập / đăng ký ----------
+  // ---------- Sign in / sign up ----------
   const ERRORS = {
-    github_off: 'Máy chủ chưa bật đăng nhập bằng GitHub.',
-    github_state: 'Phiên đăng nhập GitHub đã hết hạn, hãy thử lại.',
-    github_denied: 'GitHub từ chối đăng nhập.',
-    github_cancel: 'Bạn đã huỷ đăng nhập trên GitHub.',
-    github_secret: 'Cấu hình máy chủ sai: GITHUB_CLIENT_ID hoặc GITHUB_CLIENT_SECRET không đúng (GitHub báo incorrect_client_credentials).',
-    github_redirect: 'Cấu hình máy chủ sai: Authorization callback URL của OAuth App phải đúng là ' + location.origin + '/auth/github/callback (GitHub báo redirect_uri_mismatch).',
-    github_code: 'Mã đăng nhập GitHub đã hết hạn hoặc đã dùng. Hãy thử lại.',
-    github_network: 'Máy chủ không kết nối được tới github.com. Thử lại sau.',
-    github_profile: 'Đăng nhập GitHub được nhưng không đọc được hồ sơ. Thử lại sau.',
-    github_email_exists: 'Email GitHub này đã có tài khoản Hostify. Hãy đăng nhập bằng mật khẩu rồi liên kết GitHub trong phần Tài khoản.',
-    signup_off: 'Hiện không mở đăng ký.',
-    disabled: 'Tài khoản đã bị khoá.',
-    terms: 'Bạn cần đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư để tiếp tục.',
+    github_off: 'GitHub sign-in is not enabled on this server.',
+    github_state: 'The GitHub sign-in session expired. Please try again.',
+    github_denied: 'GitHub refused the sign-in.',
+    github_cancel: 'You cancelled the sign-in on GitHub.',
+    github_secret: 'Server misconfigured: GITHUB_CLIENT_ID or GITHUB_CLIENT_SECRET is wrong (GitHub says incorrect_client_credentials).',
+    github_redirect: 'Server misconfigured: the OAuth App callback URL must be exactly ' + location.origin + '/auth/github/callback (GitHub says redirect_uri_mismatch).',
+    github_code: 'The GitHub sign-in code expired or was already used. Please try again.',
+    github_network: 'The server could not reach github.com. Try again later.',
+    github_profile: 'Signed in with GitHub but could not read your profile. Try again later.',
+    github_email_exists: 'This GitHub email already has a Hostify account. Sign in with your password, then link GitHub under Account.',
+    signup_off: 'Sign-ups are closed.',
+    disabled: 'This account is suspended.',
+    terms: 'You need to accept the Terms of Service and Privacy Policy to continue.',
   };
-  const TERMS_ERR = { field: 'terms', message: 'Hãy đánh dấu ô này để đồng ý với Điều khoản và Chính sách.' };
+  const TERMS_ERR = { field: 'terms', message: 'Check this box to accept the Terms and Privacy Policy.' };
   function authView(mode, q) {
     const isSignup = mode === 'signup';
     const alert = h('div', { class: 'alert error form-alert', role: 'alert', hidden: !q.get('error') }, ERRORS[q.get('error')] || q.get('error') || '');
-    const submit = h('button', { class: 'btn primary block lg', type: 'submit' }, isSignup ? 'Tạo tài khoản' : 'Đăng nhập');
+    const submit = h('button', { class: 'btn primary block lg', type: 'submit' }, isSignup ? 'Create account' : 'Sign in');
     const pw = h('input', { name: 'password', type: 'password', required: true, autocomplete: isSignup ? 'new-password' : 'current-password', minlength: isSignup ? 8 : null });
-    const show = h('label', { class: 'check small' }, h('input', { type: 'checkbox', onchange: (e) => { pw.type = e.target.checked ? 'text' : 'password'; } }), 'Hiện mật khẩu');
+    const show = h('label', { class: 'check small' }, h('input', { type: 'checkbox', onchange: (e) => { pw.type = e.target.checked ? 'text' : 'password'; } }), 'Show password');
     const terms = h('input', { type: 'checkbox', name: 'terms', required: true, 'aria-required': 'true' });
     const ghBtn = h('button', { class: 'btn block lg', type: 'button', onclick: () => {
       if (!terms.checked) return fieldError(form, TERMS_ERR);
       location.href = '/auth/github?accept=1';
-    } }, icon('github'), 'Tiếp tục với GitHub');
+    } }, icon('github'), 'Continue with GitHub');
     const form = h('form', { novalidate: true },
       alert,
-      isSignup ? h('div', { class: 'field' }, h('label', { for: 'name' }, 'Tên hiển thị'), h('input', { id: 'name', name: 'name', type: 'text', autocomplete: 'name', maxlength: 60 })) : null,
+      isSignup ? h('div', { class: 'field' }, h('label', { for: 'name' }, 'Display name'), h('input', { id: 'name', name: 'name', type: 'text', autocomplete: 'name', maxlength: 60 })) : null,
       h('div', { class: 'field' }, h('label', { for: 'email' }, 'Email'), h('input', { id: 'email', name: 'email', type: 'email', required: true, autocomplete: 'email', inputmode: 'email', autofocus: true })),
-      h('div', { class: 'field' }, h('label', { for: 'password' }, 'Mật khẩu'), (pw.id = 'password', pw), isSignup ? h('p', { class: 'hint' }, 'Ít nhất 8 ký tự.') : null, show),
+      h('div', { class: 'field' }, h('label', { for: 'password' }, 'Password'), (pw.id = 'password', pw), isSignup ? h('p', { class: 'hint' }, 'At least 8 characters.') : null, show),
       h('div', { class: 'field terms-field' }, h('label', { class: 'check small' }, terms,
-        h('span', null, 'Tôi đã đọc và đồng ý với ', h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, 'Điều khoản sử dụng'), ' và ',
-          h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, 'Chính sách quyền riêng tư'), ' của Hostify.'))),
+        h('span', null, 'I have read and accept the Hostify ', h('a', { href: '/terms', target: '_blank', rel: 'noopener' }, 'Terms of Service'), ' and ',
+          h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, 'Privacy Policy'), '.'))),
       h('div', { style: 'margin-top:24px' }, submit),
-      meta.github ? [h('div', { class: 'divider' }, 'hoặc'), ghBtn] : null,
+      meta.github ? [h('div', { class: 'divider' }, 'or'), ghBtn] : null,
     );
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -312,51 +319,51 @@
     return h('div', { class: 'auth-wrap' },
       h('main', { id: 'main', class: 'card auth-card' }, h('div', { class: 'card-body' },
         h('div', { class: 'auth-head' },
-          h('a', { class: 'brand', href: '/', 'aria-label': 'Hostify, trang chủ' }, logo()),
-          h('h1', null, isSignup ? 'Tạo tài khoản Hostify' : 'Đăng nhập Hostify'),
-          h('p', { class: 'muted' }, isSignup ? 'Deploy web tĩnh và serverless function từ GitHub.' : 'Chào mừng trở lại.')),
+          h('a', { class: 'brand', href: '/', 'aria-label': 'Hostify home' }, logo()),
+          h('h1', null, isSignup ? 'Create your Hostify account' : 'Sign in to Hostify'),
+          h('p', { class: 'muted' }, isSignup ? 'Deploy static sites, React/Vite apps and serverless functions from GitHub.' : 'Welcome back.')),
         form,
         h('p', { class: 'muted small', style: 'text-align:center;margin-top:24px' },
-          isSignup ? ['Đã có tài khoản? ', h('a', { href: '/login' }, 'Đăng nhập')]
-            : meta.signup ? ['Chưa có tài khoản? ', h('a', { href: '/signup' }, 'Đăng ký miễn phí')] : null),
+          isSignup ? ['Already have an account? ', h('a', { href: '/login' }, 'Sign in')]
+            : meta.signup ? ['No account yet? ', h('a', { href: '/signup' }, 'Sign up free')] : null),
       )));
   }
   route('/login', (p, q) => authView('login', q), { guest: true });
   route('/signup', (p, q) => authView('signup', q), { guest: true });
 
-  // ---------- Danh sách project ----------
+  // ---------- Project list ----------
   route('/dashboard', async () => {
     const data = await api('GET', '/api/projects');
     const list = data.projects;
     const canCreate = list.length < data.limit;
     const head = h('div', { class: 'page-head' },
-      h('div', null, h('h1', null, 'Project'), h('p', { class: 'muted' }, list.length + '/' + data.limit + ' project · mỗi project có subdomain riêng')),
-      canCreate ? h('a', { class: 'btn primary', href: '/dashboard/new' }, icon('plus'), 'Project mới') : h('span', { class: 'muted small' }, 'Đã đủ số project tối đa'));
+      h('div', null, h('h1', null, 'Projects'), h('p', { class: 'muted' }, list.length + '/' + data.limit + ' projects · each project gets its own subdomain')),
+      canCreate ? h('a', { class: 'btn primary', href: '/dashboard/new' }, icon('plus'), 'New project') : h('span', { class: 'muted small' }, 'Project limit reached'));
     let body;
     if (!list.length) {
       body = h('div', { class: 'card' }, h('div', { class: 'empty' },
         icon('rocket'),
-        h('h2', null, 'Chưa có project nào'),
-        h('p', null, 'Kết nối một repo GitHub hoặc kéo thả thư mục web để có link ngay.'),
-        h('a', { class: 'btn primary', href: '/dashboard/new' }, icon('plus'), 'Tạo project đầu tiên')));
+        h('h2', null, 'No projects yet'),
+        h('p', null, 'Connect a GitHub repo or drop a folder to get a live link.'),
+        h('a', { class: 'btn primary', href: '/dashboard/new' }, icon('plus'), 'Create your first project')));
     } else {
       body = h('div', { class: 'grid' }, list.map((p) => h('a', { class: 'card project-card', href: '/dashboard/p/' + p.slug },
         h('div', { class: 'title' },
           h('div', { style: 'min-width:0' }, h('h3', { class: 'truncate', text: p.slug }), h('div', { class: 'muted small truncate', text: host(p.url) })),
           h('span', { class: 'spacer' }),
-          p.disabled ? h('span', { class: 'badge error', text: 'Bị khoá' }) : p.latest ? stateBadge(p.latest.state) : h('span', { class: 'badge plain', text: 'Chưa deploy' })),
-        p.repo ? h('div', { class: 'kv-line' }, icon('github'), h('span', { class: 'truncate', text: p.repo }), icon('branch'), h('span', { text: p.branch })) : h('div', { class: 'kv-line' }, icon('upload'), 'Deploy bằng file tải lên'),
-        h('div', { class: 'kv-line' }, p.production ? [h('span', { class: 'truncate', text: p.production.message || (p.production.commit ? p.production.commit.slice(0, 7) : 'Bản tải lên') }), h('span', { class: 'spacer' }), h('span', { text: ago(p.production.readyAt) })] : 'Chưa có bản production'),
+          p.disabled ? h('span', { class: 'badge error', text: 'Suspended' }) : p.latest ? stateBadge(p.latest.state) : h('span', { class: 'badge plain', text: 'Not deployed' })),
+        p.repo ? h('div', { class: 'kv-line' }, icon('github'), h('span', { class: 'truncate', text: p.repo }), icon('branch'), h('span', { text: p.branch })) : h('div', { class: 'kv-line' }, icon('upload'), 'Deployed from uploads'),
+        h('div', { class: 'kv-line' }, p.production ? [h('span', { class: 'truncate', text: p.production.message || (p.production.commit ? p.production.commit.slice(0, 7) : 'Upload') }), h('span', { class: 'spacer' }), h('span', { text: ago(p.production.readyAt) })] : 'No production deployment'),
       )));
     }
     const view = shell(h('div', { class: 'page' }, head, body), 'projects');
     if (list.some((p) => p.latest && (p.latest.state === 'queued' || p.latest.state === 'building'))) {
-      pollTimer = setInterval(() => { if (location.pathname === '/dashboard') render(); }, 4000);
+      pollTimer = setInterval(() => { if (location.pathname === '/dashboard') refresh(); }, 4000);
     }
     return view;
   }, { auth: true });
 
-  // ---------- Tạo project ----------
+  // ---------- New project ----------
   route('/dashboard/new', async (p, q) => {
     const info = await api('GET', '/api/auth/me');
     const domainList = info.domains && info.domains.length ? info.domains : [info.domain];
@@ -364,18 +371,18 @@
     let mode = q.get('mode') === 'upload' ? 'upload' : 'github';
     let pendingUpload = null;
 
-    const slug = h('input', { id: 'slug', name: 'slug', type: 'text', required: true, autocomplete: 'off', spellcheck: 'false', maxlength: 40, placeholder: 'ten-project', pattern: '[a-z0-9-]{3,40}' });
+    const slug = h('input', { id: 'slug', name: 'slug', type: 'text', required: true, autocomplete: 'off', spellcheck: 'false', maxlength: 40, placeholder: 'my-project', pattern: '[a-z0-9-]{3,40}' });
     const urlPreview = h('p', { class: 'hint' });
     const domainSel = h('select', { id: 'domain', name: 'domain', 'aria-label': 'Domain' }, domainList.map((d) => h('option', { value: d, text: '.' + d })));
-    const updateUrl = () => { urlPreview.textContent = 'Link: https://' + (slug.value || 'ten-project') + '.' + domainSel.value; };
+    const updateUrl = () => { urlPreview.textContent = 'URL: https://' + (slug.value || 'my-project') + '.' + domainSel.value; };
     domainSel.addEventListener('change', updateUrl);
     slug.addEventListener('input', () => { slug.value = slug.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+/, ''); updateUrl(); });
 
-    const repo = h('input', { id: 'repo', name: 'repo', type: 'text', placeholder: 'owner/ten-repo hoặc link GitHub (cả link thư mục con)', autocomplete: 'off', spellcheck: 'false', list: repos.repos.length ? 'repo-list' : null });
+    const repo = h('input', { id: 'repo', name: 'repo', type: 'text', placeholder: 'owner/repo or a GitHub link (folder links work too)', autocomplete: 'off', spellcheck: 'false', list: repos.repos.length ? 'repo-list' : null });
     const branch = h('input', { id: 'branch', name: 'branch', type: 'text', value: 'main', autocomplete: 'off', spellcheck: 'false' });
-    const rootDir = h('input', { id: 'rootDir', name: 'rootDir', type: 'text', placeholder: '(để trống = gốc repo)', autocomplete: 'off', spellcheck: 'false' });
+    const rootDir = h('input', { id: 'rootDir', name: 'rootDir', type: 'text', placeholder: '(empty = repo root)', autocomplete: 'off', spellcheck: 'false' });
     repo.addEventListener('change', () => {
-      // Dán link .../tree/<nhánh>/<thư mục> → tự điền nhánh và thư mục gốc.
+      // Pasting .../tree/<branch>/<folder> fills in the branch and root directory.
       const m = repo.value.trim().match(/github\.com\/([^/]+\/[^/]+)\/(?:tree|blob)\/([^/?#]+)\/?([^?#]*)/i);
       if (m) {
         repo.value = m[1].replace(/\.git$/, '');
@@ -391,51 +398,51 @@
     const ghPanel = h('div', null,
       h('div', { class: 'field' }, h('label', { for: 'repo' }, 'Repo GitHub'), repo,
         repos.repos.length ? h('datalist', { id: 'repo-list' }, repos.repos.map((r) => h('option', { value: r.fullName }, r.private ? 'private' : 'public'))) : null,
-        h('p', { class: 'hint' }, me.github ? 'Gõ để chọn repo của bạn (kể cả private).' : ['Repo công khai. Muốn dùng repo private hoặc tự gắn webhook, hãy ', h('a', { href: '/dashboard/account' }, 'liên kết GitHub'), '.'])),
+        h('p', { class: 'hint' }, me.github ? 'Start typing to pick one of your repos (private ones too).' : ['Public repos only. For private repos and automatic webhooks, ', h('a', { href: '/dashboard/account' }, 'link GitHub'), '.'])),
       h('div', { class: 'row', style: 'align-items:start;margin-top:16px' },
-        h('div', { class: 'field', style: 'flex:1;min-width:160px' }, h('label', { for: 'branch' }, 'Nhánh production'), branch),
-        h('div', { class: 'field', style: 'flex:1;min-width:160px;margin-top:0' }, h('label', { for: 'rootDir' }, 'Thư mục gốc'), rootDir)));
+        h('div', { class: 'field', style: 'flex:1;min-width:160px' }, h('label', { for: 'branch' }, 'Production branch'), branch),
+        h('div', { class: 'field', style: 'flex:1;min-width:160px;margin-top:0' }, h('label', { for: 'rootDir' }, 'Root directory'), rootDir)));
 
     const upPanel = uploadZone((files) => { pendingUpload = files; });
 
-    const segGh = h('button', { type: 'button', role: 'tab', 'aria-selected': 'true' }, icon('github'), 'Từ GitHub');
-    const segUp = h('button', { type: 'button', role: 'tab', 'aria-selected': 'false' }, icon('upload'), 'Tải lên');
+    const segGh = h('button', { type: 'button', role: 'tab', 'aria-selected': 'true' }, icon('github'), 'From GitHub');
+    const segUp = h('button', { type: 'button', role: 'tab', 'aria-selected': 'false' }, icon('upload'), 'Upload');
     const setMode = (m) => { mode = m; segGh.setAttribute('aria-selected', String(m === 'github')); segUp.setAttribute('aria-selected', String(m === 'upload')); ghPanel.hidden = m !== 'github'; upPanel.hidden = m !== 'upload'; };
     segGh.addEventListener('click', () => setMode('github'));
     segUp.addEventListener('click', () => setMode('upload'));
 
-    const submit = h('button', { class: 'btn primary', type: 'submit' }, icon('rocket'), 'Tạo & deploy');
+    const submit = h('button', { class: 'btn primary', type: 'submit' }, icon('rocket'), 'Create & deploy');
     const form = h('form', { novalidate: true, class: 'card' },
       h('div', { class: 'card-body' },
-        h('div', { class: 'field' }, h('label', { for: 'slug' }, 'Tên project (subdomain)'),
+        h('div', { class: 'field' }, h('label', { for: 'slug' }, 'Project name (subdomain)'),
           domainList.length > 1 ? h('div', { class: 'input-group' }, slug, domainSel) : slug, urlPreview),
-        h('div', { class: 'field' }, h('span', { class: 'label' }, 'Nguồn mã'), h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Nguồn mã' }, segGh, segUp)),
+        h('div', { class: 'field' }, h('span', { class: 'label' }, 'Source'), h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Source' }, segGh, segUp)),
         h('div', { style: 'margin-top:16px' }, ghPanel, upPanel),
         h('div', { class: 'alert error form-alert', role: 'alert', hidden: true, style: 'margin-top:16px' })),
-      h('div', { class: 'card-foot' }, h('p', { class: 'muted small' }, 'Web tĩnh + file trong ', h('code', null, 'api/'), ' thành serverless function.'), h('div', { class: 'row' }, h('a', { class: 'btn', href: '/dashboard' }, 'Huỷ'), submit)));
+      h('div', { class: 'card-foot' }, h('p', { class: 'muted small' }, 'Static files are served as-is; files in ', h('code', null, 'api/'), ' become serverless functions.'), h('div', { class: 'row' }, h('a', { class: 'btn', href: '/dashboard' }, 'Cancel'), submit)));
     updateUrl();
     setMode(mode);
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (mode === 'upload' && !pendingUpload) return fieldError(form, { message: 'Hãy chọn thư mục hoặc file .zip để tải lên.' });
-      if (mode === 'github' && !repo.value.trim()) return fieldError(form, { field: 'repo', message: 'Nhập repo GitHub, hoặc chọn "Tải lên".' });
+      if (mode === 'upload' && !pendingUpload) return fieldError(form, { message: 'Choose a folder or a .zip file to upload.' });
+      if (mode === 'github' && !repo.value.trim()) return fieldError(form, { field: 'repo', message: 'Enter a GitHub repo, or switch to "Upload".' });
       busy(submit, true);
       try {
         const r = await api('POST', '/api/projects', { slug: slug.value, domain: domainSel.value, repo: mode === 'github' ? repo.value : '', branch: branch.value, rootDir: rootDir.value });
         if (mode === 'upload') await uploadDeploy(r.project.slug, pendingUpload);
-        toast('Đã tạo project ' + r.project.slug + '.');
+        toast('Created ' + r.project.slug + '.');
         go('/dashboard/p/' + r.project.slug, true);
       } catch (err) { fieldError(form, err); }
       finally { busy(submit, false); }
     });
     return shell(h('div', { class: 'page', style: 'max-width:720px' },
-      h('div', { class: 'crumbs' }, h('a', { href: '/dashboard' }, 'Project'), h('span', { 'aria-hidden': 'true' }, '/'), h('span', null, 'Mới')),
-      h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Project mới'), h('p', { class: 'muted' }, 'Web tĩnh chạy luôn. React, Vite, Vue, Svelte, Astro… có package.json thì Hostify tự cài và build. File trong api/ chạy như serverless function.'))),
+      h('div', { class: 'crumbs' }, h('a', { href: '/dashboard' }, 'Projects'), h('span', { 'aria-hidden': 'true' }, '/'), h('span', null, 'New')),
+      h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'New project'), h('p', { class: 'muted' }, 'Static sites work as-is. React, Vite, Vue, Svelte, Astro… with a package.json are installed and built automatically. Files in api/ run as serverless functions.'))),
       form), 'projects');
   }, { auth: true });
 
-  // ---------- Tải lên: thư mục → tar.gz ngay trong trình duyệt ----------
+  // ---------- Upload: folder → tar.gz right in the browser ----------
   function uploadZone(onPick) {
     const status = h('p', { class: 'small', 'aria-live': 'polite' });
     const dirInput = h('input', { type: 'file', webkitdirectory: true, multiple: true, hidden: true });
@@ -448,11 +455,11 @@
     zipInput.addEventListener('change', () => { const f = zipInput.files[0]; if (f) pick({ archive: f }, f.name + ' · ' + bytes(f.size)); });
     const zone = h('div', { class: 'dropzone' },
       icon('upload'),
-      h('p', null, h('strong', null, 'Kéo thả thư mục web vào đây')),
-      h('p', { class: 'small' }, 'hoặc'),
+      h('p', null, h('strong', null, 'Drop your site folder here')),
+      h('p', { class: 'small' }, 'or'),
       h('div', { class: 'row', style: 'justify-content:center' },
-        h('button', { class: 'btn sm', type: 'button', onclick: () => dirInput.click() }, icon('folder'), 'Chọn thư mục'),
-        h('button', { class: 'btn sm', type: 'button', onclick: () => zipInput.click() }, 'Chọn file .zip')),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => dirInput.click() }, icon('folder'), 'Choose folder'),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => zipInput.click() }, 'Choose .zip file')),
       status, dirInput, zipInput);
     zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
     zone.addEventListener('dragleave', () => zone.classList.remove('over'));
@@ -465,10 +472,10 @@
         const f = e.dataTransfer.files[0];
         return pick({ archive: f }, f.name + ' · ' + bytes(f.size));
       }
-      status.textContent = 'Đang đọc thư mục…';
+      status.textContent = 'Reading folder…';
       const files = [];
       for (const en of entries) await walk(en, '', files);
-      if (!files.length) { status.textContent = 'Không đọc được file nào.'; return; }
+      if (!files.length) { status.textContent = 'No files could be read.'; return; }
       pick({ files }, describe(files));
     });
     return zone;
@@ -476,7 +483,7 @@
   function describe(files) {
     const kept = files.filter((f) => !skipPath(f.path));
     const total = kept.reduce((s, f) => s + f.file.size, 0);
-    return kept.length + ' file · ' + bytes(total) + (kept.length < files.length ? ' (bỏ qua node_modules/.git)' : '');
+    return kept.length + ' files · ' + bytes(total) + (kept.length < files.length ? ' (node_modules/.git skipped)' : '');
   }
   function skipPath(p) { return /(^|\/)(node_modules|\.git|\.DS_Store|\.env[^/]*)(\/|$)/.test(p); }
   function walk(entry, prefix, out) {
@@ -495,7 +502,7 @@
     });
   }
 
-  // Ghi tar (ustar + pax cho tên dài) rồi gzip bằng CompressionStream.
+  // Write a tar (ustar + pax for long names), then gzip it with CompressionStream.
   async function makeTarGz(files) {
     const enc = new TextEncoder();
     const parts = [];
@@ -536,7 +543,7 @@
     if (pick.archive) body = pick.archive;
     else {
       let files = pick.files.filter((f) => !skipPath(f.path));
-      // Chọn thư mục "site/" thì bỏ tiền tố "site/".
+      // When the folder "site/" is chosen, strip the "site/" prefix.
       const first = files[0].path.split('/')[0];
       if (files.every((f) => f.path.startsWith(first + '/'))) files = files.map((f) => ({ path: f.path.slice(first.length + 1), file: f.file }));
       body = await makeTarGz(files);
@@ -544,18 +551,18 @@
     return api('POST', '/api/projects/' + slug + '/upload', body);
   }
 
-  // ---------- Trang project ----------
-  const TABS = [['', 'Tổng quan'], ['deployments', 'Deployments'], ['logs', 'Log function'], ['env', 'Biến môi trường'], ['kv', 'KV'], ['settings', 'Cài đặt']];
+  // ---------- Project page ----------
+  const TABS = [['', 'Overview'], ['deployments', 'Deployments'], ['logs', 'Function logs'], ['env', 'Environment'], ['kv', 'KV'], ['settings', 'Settings']];
   function projectShell(p, tab, content) {
     return shell(h('div', { class: 'page' },
-      h('div', { class: 'crumbs' }, h('a', { href: '/dashboard' }, 'Project'), h('span', { 'aria-hidden': 'true' }, '/'), h('span', { text: p.slug })),
+      h('div', { class: 'crumbs' }, h('a', { href: '/dashboard' }, 'Projects'), h('span', { 'aria-hidden': 'true' }, '/'), h('span', { text: p.slug })),
       h('div', { class: 'page-head' },
         h('div', { style: 'min-width:0' }, h('h1', { class: 'truncate', text: p.slug }), h('p', null, h('a', { href: p.url, target: '_blank', rel: 'noopener' }, host(p.url), ' ', icon('external')))),
         h('div', { class: 'row' },
           p.repo ? h('a', { class: 'btn', href: 'https://github.com/' + p.repo, target: '_blank', rel: 'noopener' }, icon('github'), h('span', { class: 'hide-sm' }, 'Repo')) : null,
-          h('a', { class: 'btn primary', href: p.url, target: '_blank', rel: 'noopener' }, 'Mở trang', icon('external')))),
-      p.disabled ? h('div', { class: 'alert error', role: 'alert', style: 'margin-bottom:24px' }, 'Project đang bị quản trị viên khoá' + (p.disabledReason ? ': ' + p.disabledReason : '.')) : null,
-      h('nav', { class: 'tabs', 'aria-label': 'Mục project' }, TABS.map(([k, label]) => h('a', { href: '/dashboard/p/' + p.slug + (k ? '/' + k : ''), 'aria-current': tab === k ? 'page' : null }, label))),
+          h('a', { class: 'btn primary', href: p.url, target: '_blank', rel: 'noopener' }, 'Visit', icon('external')))),
+      p.disabled ? h('div', { class: 'alert error', role: 'alert', style: 'margin-bottom:24px' }, 'This project was suspended by an admin' + (p.disabledReason ? ': ' + p.disabledReason : '.')) : null,
+      h('nav', { class: 'tabs', 'aria-label': 'Project sections' }, TABS.map(([k, label]) => h('a', { href: '/dashboard/p/' + p.slug + (k ? '/' + k : ''), 'aria-current': tab === k ? 'page' : null }, label))),
       content), 'projects');
   }
 
@@ -567,7 +574,7 @@
           stateBadge(d.state),
           d.id === prodId ? h('span', { class: 'badge prod', text: 'Production' }) : null),
         h('div', { class: 'muted small truncate', style: 'margin-top:4px' },
-          d.source === 'github' ? [d.message || (d.commit ? d.commit.slice(0, 7) : d.ref), d.ref && !/^[0-9a-f]{40}$/.test(d.ref) ? ' · ' + d.ref : ''] : 'Tải lên thủ công',
+          d.source === 'github' ? [d.message || (d.commit ? d.commit.slice(0, 7) : d.ref), d.ref && !/^[0-9a-f]{40}$/.test(d.ref) ? ' · ' + d.ref : ''] : 'Manual upload',
           d.functions.length ? ' · ' + d.functions.length + ' function' : '')),
       h('span', { class: 'muted small', title: fullTime(d.createdAt), text: ago(d.createdAt) + (d.createdBy ? ' · ' + d.createdBy : '') }));
   }
@@ -576,22 +583,22 @@
     const up = h('div', { hidden: true, style: 'margin-top:16px' });
     let picked = null;
     const zone = uploadZone((f) => { picked = f; upBtn.disabled = false; });
-    const upBtn = h('button', { class: 'btn primary sm', type: 'button', disabled: true }, 'Deploy bản tải lên');
+    const upBtn = h('button', { class: 'btn primary sm', type: 'button', disabled: true }, 'Deploy upload');
     upBtn.addEventListener('click', async () => {
       busy(upBtn, true);
-      try { const r = await uploadDeploy(p.slug, picked); toast('Đã nhận file, đang deploy…'); onDone(r.deployment); }
+      try { const r = await uploadDeploy(p.slug, picked); toast('Files received, deploying…'); onDone(r.deployment); }
       catch (e) { toast(e.message, 'error'); }
       finally { busy(upBtn, false); }
     });
     append(up, [zone, h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:12px' }, upBtn)]);
-    const ghBtn = p.repo ? h('button', { class: 'btn primary', type: 'button' }, icon('refresh'), 'Deploy lại từ ' + p.branch) : null;
+    const ghBtn = p.repo ? h('button', { class: 'btn primary', type: 'button' }, icon('refresh'), 'Redeploy ' + p.branch) : null;
     if (ghBtn) ghBtn.addEventListener('click', async () => {
       busy(ghBtn, true);
-      try { const r = await api('POST', '/api/projects/' + p.slug + '/deployments', {}); toast('Đã xếp hàng deploy.'); onDone(r.deployment); }
+      try { const r = await api('POST', '/api/projects/' + p.slug + '/deployments', {}); toast('Deployment queued.'); onDone(r.deployment); }
       catch (e) { toast(e.message, 'error'); }
       finally { busy(ghBtn, false); }
     });
-    const toggle = h('button', { class: 'btn', type: 'button', 'aria-expanded': 'false' }, icon('upload'), 'Tải lên thư mục / zip');
+    const toggle = h('button', { class: 'btn', type: 'button', 'aria-expanded': 'false' }, icon('upload'), 'Upload folder / zip');
     toggle.addEventListener('click', () => { up.hidden = !up.hidden; toggle.setAttribute('aria-expanded', String(!up.hidden)); });
     return h('div', null, h('div', { class: 'row' }, ghBtn, toggle), up);
   }
@@ -602,69 +609,82 @@
     const latest = deps.deployments[0];
     const goDep = (d) => go('/dashboard/p/' + p.slug + '/d/' + d.id);
     const prodCard = h('section', { class: 'card', 'aria-labelledby': 'prod-h' },
-      h('div', { class: 'card-head' }, h('h2', { id: 'prod-h' }, 'Production'), prod ? h('span', { class: 'badge ready', text: 'Đang chạy' }) : h('span', { class: 'badge plain', text: 'Chưa có' })),
+      h('div', { class: 'card-head' }, h('h2', { id: 'prod-h' }, 'Production'), prod ? h('span', { class: 'badge ready', text: 'Live' }) : h('span', { class: 'badge plain', text: 'None' })),
       h('div', { class: 'card-body' }, prod ? h('dl', { class: 'meta-grid', style: 'margin:0' },
-        h('div', null, h('dt', null, 'Địa chỉ'), h('dd', null, h('a', { href: p.url, target: '_blank', rel: 'noopener', text: host(p.url) }))),
-        h('div', null, h('dt', null, 'Nguồn'), h('dd', { text: prod.source === 'github' ? (prod.message || prod.commit.slice(0, 7) || prod.ref) : 'Tải lên thủ công' })),
-        h('div', null, h('dt', null, 'Cập nhật'), h('dd', { title: fullTime(prod.readyAt), text: ago(prod.readyAt) })),
-        h('div', null, h('dt', null, 'Dung lượng'), h('dd', { text: prod.files + ' file · ' + bytes(prod.bytes) })),
-        h('div', null, h('dt', null, 'Serverless function'), h('dd', null, prod.functions.length ? prod.functions.map((f) => h('div', null, h('code', { text: f.route }))) : 'Không có')),
-      ) : h('p', { class: 'muted' }, latest && latest.state === 'error' ? 'Lần deploy gần nhất bị lỗi. Xem log để biết nguyên nhân.' : 'Chưa có bản nào chạy. Deploy để có link.')),
-      h('div', { class: 'card-foot' }, h('span', { class: 'muted small' }, p.repo ? ['Tự deploy khi push lên ', h('code', { text: p.branch })] : 'Project tải lên thủ công'), null));
+        h('div', null, h('dt', null, 'Domain'), h('dd', null, h('a', { href: p.url, target: '_blank', rel: 'noopener', text: host(p.url) }))),
+        h('div', null, h('dt', null, 'Source'), h('dd', { text: prod.source === 'github' ? (prod.message || prod.commit.slice(0, 7) || prod.ref) : 'Manual upload' })),
+        h('div', null, h('dt', null, 'Updated'), h('dd', { title: fullTime(prod.readyAt), text: ago(prod.readyAt) })),
+        h('div', null, h('dt', null, 'Size'), h('dd', { text: prod.files + ' files · ' + bytes(prod.bytes) })),
+        h('div', null, h('dt', null, 'Serverless function'), h('dd', null, prod.functions.length ? prod.functions.map((f) => h('div', null, h('code', { text: f.route }))) : 'None')),
+      ) : h('p', { class: 'muted' }, latest && latest.state === 'error' ? 'The latest deployment failed. Check its log for details.' : 'Nothing is live yet. Deploy to get a link.')),
+      h('div', { class: 'card-foot' }, h('span', { class: 'muted small' }, p.repo ? ['Deploys automatically on push to ', h('code', { text: p.branch })] : 'Deployed from manual uploads'), null));
     const actions = await deployActions(p, goDep);
     const recent = h('section', { class: 'card', 'aria-labelledby': 'recent-h' },
-      h('div', { class: 'card-head' }, h('h2', { id: 'recent-h' }, 'Deploy gần đây'), h('a', { class: 'btn sm ghost', href: '/dashboard/p/' + p.slug + '/deployments' }, 'Xem tất cả')),
-      deps.deployments.length ? h('ul', { class: 'list' }, deps.deployments.slice(0, 5).map((d) => deployRow(p, d, deps.productionId))) : h('div', { class: 'empty' }, 'Chưa có deploy nào.'));
+      h('div', { class: 'card-head' }, h('h2', { id: 'recent-h' }, 'Recent deployments'), h('a', { class: 'btn sm ghost', href: '/dashboard/p/' + p.slug + '/deployments' }, 'View all')),
+      deps.deployments.length ? h('ul', { class: 'list' }, deps.deployments.slice(0, 5).map((d) => deployRow(p, d, deps.productionId))) : h('div', { class: 'empty' }, 'No deployments yet.'));
     const help = h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Serverless function')),
       h('div', { class: 'card-body stack', style: 'gap:12px' },
-        h('p', { class: 'small muted' }, 'Mỗi file trong ', h('code', null, 'api/'), ' là một endpoint. Ví dụ ', h('code', null, 'api/hello.js'), ' → ', h('code', null, '/api/hello'), '.'),
+        h('p', { class: 'small muted' }, 'Each file in ', h('code', null, 'api/'), ' is an endpoint. For example ', h('code', null, 'api/hello.js'), ' → ', h('code', null, '/api/hello'), '.'),
         h('pre', { class: 'log', style: 'border-radius:8px' }, "import { kv } from 'hostify';\n\nexport default async (req) => {\n  const n = await kv.incr('views');\n  return Response.json({ views: n });\n};"),
-        h('p', { class: 'small muted' }, 'Giới hạn: mỗi lần chạy tối đa ' + lim('fnTimeout', 30) + ' giây (đặt maxDuration trong hostify.json, tối đa ' + lim('fnMaxTimeout', 120) + ' giây), ' + lim('fnMemoryMb', 256) + ' MB RAM.'),
-        h('a', { class: 'small', href: '/docs' }, 'Đọc tài liệu đầy đủ')));
+        h('p', { class: 'small muted' }, 'Limits: ' + lim('fnTimeout', 30) + ' s per invocation (set maxDuration in hostify.json, up to ' + lim('fnMaxTimeout', 120) + ' s), ' + lim('fnMemoryMb', 256) + ' MB memory.'),
+        h('a', { class: 'small', href: '/docs' }, 'Read the docs')));
     const view = projectShell(p, '', h('div', { class: 'two-col' }, h('div', { class: 'stack' }, prodCard, h('section', { class: 'card' }, h('div', { class: 'card-body' }, actions)), recent), h('div', { class: 'stack' }, help)));
-    if (deps.deployments.some((d) => d.state === 'queued' || d.state === 'building')) pollTimer = setInterval(render, 3000);
+    if (deps.deployments.some((d) => d.state === 'queued' || d.state === 'building')) pollTimer = setInterval(refresh, 3000);
     return view;
   }, { auth: true });
 
   route('/dashboard/p/:slug/deployments', async ({ slug }) => {
     const [{ project: p }, deps] = await Promise.all([api('GET', '/api/projects/' + slug), api('GET', '/api/projects/' + slug + '/deployments')]);
     const view = projectShell(p, 'deployments', h('section', { class: 'card' },
-      h('div', { class: 'card-head' }, h('h2', null, 'Tất cả deployment'), h('span', { class: 'muted small' }, 'Giữ lại các bản gần nhất')),
-      deps.deployments.length ? h('ul', { class: 'list' }, deps.deployments.map((d) => deployRow(p, d, deps.productionId))) : h('div', { class: 'empty' }, 'Chưa có deploy nào.')));
-    if (deps.deployments.some((d) => d.state === 'queued' || d.state === 'building')) pollTimer = setInterval(render, 3000);
+      h('div', { class: 'card-head' }, h('h2', null, 'All deployments'), h('span', { class: 'muted small' }, 'Recent deployments are kept')),
+      deps.deployments.length ? h('ul', { class: 'list' }, deps.deployments.map((d) => deployRow(p, d, deps.productionId))) : h('div', { class: 'empty' }, 'No deployments yet.')));
+    if (deps.deployments.some((d) => d.state === 'queued' || d.state === 'building')) pollTimer = setInterval(refresh, 3000);
     return view;
   }, { auth: true });
 
   route('/dashboard/p/:slug/d/:id', async ({ slug, id }) => {
     const [{ project: p }, r] = await Promise.all([api('GET', '/api/projects/' + slug), api('GET', '/api/projects/' + slug + '/deployments/' + id)]);
     const d = r.deployment;
-    const promote = d.state === 'ready' && !r.isProduction ? h('button', { class: 'btn primary', type: 'button' }, icon('rocket'), 'Đưa lên production') : null;
+    const promote = d.state === 'ready' && !r.isProduction ? h('button', { class: 'btn primary', type: 'button' }, icon('rocket'), 'Promote to production') : null;
     if (promote) promote.addEventListener('click', async () => {
-      if (!(await confirmDialog({ title: 'Đưa bản này lên production?', text: 'Link chính của project sẽ phục vụ bản ' + d.id.slice(0, 8) + ' ngay lập tức. Bạn có thể đổi lại bất cứ lúc nào.', ok: 'Đưa lên' }))) return;
+      if (!(await confirmDialog({ title: 'Promote this deployment?', text: 'The main project URL will serve ' + d.id.slice(0, 8) + ' right away. You can switch back at any time.', ok: 'Promote' }))) return;
       busy(promote, true);
-      try { await api('POST', '/api/projects/' + slug + '/deployments/' + id + '/promote', {}); toast('Đã đưa lên production.'); render(); }
+      try { await api('POST', '/api/projects/' + slug + '/deployments/' + id + '/promote', {}); toast('Promoted to production.'); render(); }
       catch (e) { toast(e.message, 'error'); busy(promote, false); }
     });
-    const del = !r.isProduction && d.state !== 'queued' && d.state !== 'building' ? h('button', { class: 'btn danger', type: 'button' }, icon('trash'), 'Xoá') : null;
+    const del = !r.isProduction && d.state !== 'queued' && d.state !== 'building' ? h('button', { class: 'btn danger', type: 'button' }, icon('trash'), 'Delete') : null;
     if (del) del.addEventListener('click', async () => {
-      if (!(await confirmDialog({ title: 'Xoá deployment này?', text: 'File của bản ' + d.id.slice(0, 8) + ' sẽ bị xoá vĩnh viễn và link xem trước ngừng hoạt động.', ok: 'Xoá', danger: true }))) return;
-      try { await api('DELETE', '/api/projects/' + slug + '/deployments/' + id); toast('Đã xoá.'); go('/dashboard/p/' + slug + '/deployments', true); }
+      if (!(await confirmDialog({ title: 'Delete this deployment?', text: 'The files of ' + d.id.slice(0, 8) + ' will be deleted permanently and its preview link will stop working.', ok: 'Delete', danger: true }))) return;
+      try { await api('DELETE', '/api/projects/' + slug + '/deployments/' + id); toast('Deleted.'); go('/dashboard/p/' + slug + '/deployments', true); }
       catch (e) { toast(e.message, 'error'); }
     });
-    const logBox = h('pre', { class: 'log', tabindex: '0', 'aria-label': 'Log build', text: d.log || '(trống)' });
+    const logBox = h('pre', { class: 'log', tabindex: '0', 'aria-label': 'Build log', text: d.log || '(empty)' });
     const view = projectShell(p, 'deployments', h('div', { class: 'stack' },
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('div', { class: 'row' }, h('h2', { class: 'mono', text: d.id.slice(0, 8) }), stateBadge(d.state), r.isProduction ? h('span', { class: 'badge prod', text: 'Production' }) : null),
           h('div', { class: 'row' }, del, promote)),
         h('div', { class: 'card-body' }, h('dl', { class: 'meta-grid', style: 'margin:0' },
-          h('div', null, h('dt', null, 'Link bản này'), h('dd', null, d.state === 'ready' ? h('a', { href: d.url, target: '_blank', rel: 'noopener', text: host(d.url) }) : '—')),
-          h('div', null, h('dt', null, 'Nguồn'), h('dd', null, d.source === 'github' ? [p.repo + ' @ ', h('code', { text: d.commit ? d.commit.slice(0, 7) : d.ref })] : 'Tải lên thủ công')),
+          h('div', null, h('dt', null, 'Deployment URL'), h('dd', null, d.state === 'ready' ? h('a', { href: d.url, target: '_blank', rel: 'noopener', text: host(d.url) }) : '—')),
+          h('div', null, h('dt', null, 'Source'), h('dd', null, d.source === 'github' ? [p.repo + ' @ ', h('code', { text: d.commit ? d.commit.slice(0, 7) : d.ref })] : 'Manual upload')),
           d.message ? h('div', null, h('dt', null, 'Commit'), h('dd', { text: d.message })) : null,
-          h('div', null, h('dt', null, 'Tạo lúc'), h('dd', { text: fullTime(d.createdAt) })),
-          d.state === 'ready' ? h('div', null, h('dt', null, 'Kết quả'), h('dd', { text: d.files + ' file · ' + bytes(d.bytes) })) : null,
+          h('div', null, h('dt', null, 'Created'), h('dd', { text: fullTime(d.createdAt) })),
+          d.state === 'ready' ? h('div', null, h('dt', null, 'Output'), h('dd', { text: d.files + ' files · ' + bytes(d.bytes) })) : null,
           d.functions.length ? h('div', null, h('dt', null, 'Function'), h('dd', null, d.functions.map((f) => h('div', null, h('code', { text: f.route }))))) : null))),
-      h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Log build')), logBox)));
-    if (d.state === 'queued' || d.state === 'building') pollTimer = setInterval(render, 2000);
+      h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Build log')), logBox)));
+    if (d.state === 'queued' || d.state === 'building') {
+      // Follow the log in place (no full re-render): only stick to the bottom if the reader is already there.
+      requestAnimationFrame(() => { logBox.scrollTop = logBox.scrollHeight; });
+      pollTimer = setInterval(async () => {
+        const n = await api('GET', '/api/projects/' + slug + '/deployments/' + id).catch(() => null);
+        if (!n || location.pathname !== '/dashboard/p/' + slug + '/d/' + id) return;
+        if (n.deployment.state !== d.state) return refresh();
+        const text = n.deployment.log || '(empty)';
+        if (text === logBox.textContent) return;
+        const atBottom = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 24;
+        logBox.textContent = text;
+        if (atBottom) logBox.scrollTop = logBox.scrollHeight;
+      }, 2000);
+    }
     return view;
   }, { auth: true });
 
@@ -676,20 +696,20 @@
     let newest = r.logs.length ? r.logs[0].id : 0;
     const row = (l) => {
       const ok = l.status < 400;
-      const details = l.output ? h('details', { style: 'width:100%' }, h('summary', { class: 'small muted', style: 'cursor:pointer' }, 'Output (' + l.output.split('\n').length + ' dòng)'), h('pre', { class: 'log', style: 'border-radius:8px;margin-top:8px', text: l.output })) : null;
+      const details = l.output ? h('details', { style: 'width:100%' }, h('summary', { class: 'small muted', style: 'cursor:pointer' }, 'Output (' + l.output.split('\n').length + ' lines)'), h('pre', { class: 'log', style: 'border-radius:8px;margin-top:8px', text: l.output })) : null;
       return h('li', null,
         h('span', { class: 'badge ' + (ok ? 'ready' : 'error'), text: String(l.status) }),
         h('code', { text: l.method }),
         h('span', { class: 'grow truncate mono small', text: l.path }),
         h('span', { class: 'muted small', text: l.durationMs + ' ms' }),
-        h('span', { class: 'muted small', title: fullTime(l.ts), text: new Date(l.ts).toLocaleTimeString('vi-VN') }),
+        h('span', { class: 'muted small', title: fullTime(l.ts), text: new Date(l.ts).toLocaleTimeString('en-US') }),
         details);
     };
     if (r.logs.length) r.logs.forEach((l) => list.appendChild(row(l)));
-    const empty = h('div', { class: 'empty', hidden: r.logs.length > 0 }, icon('log'), 'Chưa có lượt gọi function nào.');
-    const clear = h('button', { class: 'btn sm danger', type: 'button' }, 'Xoá log');
+    const empty = h('div', { class: 'empty', hidden: r.logs.length > 0 }, icon('log'), 'No function invocations yet.');
+    const clear = h('button', { class: 'btn sm danger', type: 'button' }, 'Clear logs');
     clear.addEventListener('click', async () => {
-      if (!(await confirmDialog({ title: 'Xoá toàn bộ log?', text: 'Không khôi phục được.', ok: 'Xoá', danger: true }))) return;
+      if (!(await confirmDialog({ title: 'Clear all logs?', text: 'This cannot be undone.', ok: 'Clear', danger: true }))) return;
       await api('DELETE', '/api/projects/' + slug + '/logs'); list.replaceChildren(); empty.hidden = false;
     });
     live.addEventListener('change', () => {
@@ -704,153 +724,153 @@
       }, 2500);
     });
     return projectShell(p, 'logs', h('section', { class: 'card' },
-      h('div', { class: 'card-head' }, h('h2', null, 'Lượt gọi gần đây'), h('div', { class: 'row' }, h('label', { class: 'check small' }, live, 'Tự cập nhật'), clear)),
+      h('div', { class: 'card-head' }, h('h2', null, 'Recent invocations'), h('div', { class: 'row' }, h('label', { class: 'check small' }, live, 'Live'), clear)),
       list, empty));
   }, { auth: true });
 
-  // ---------- Biến môi trường ----------
+  // ---------- Environment variables ----------
   route('/dashboard/p/:slug/env', async ({ slug }) => {
     const [{ project: p }, r] = await Promise.all([api('GET', '/api/projects/' + slug), api('GET', '/api/projects/' + slug + '/env')]);
     const key = h('input', { name: 'key', type: 'text', placeholder: 'API_KEY', autocomplete: 'off', spellcheck: 'false', required: true });
-    const value = h('input', { name: 'value', type: 'password', placeholder: 'giá trị', autocomplete: 'off', spellcheck: 'false' });
-    const add = h('button', { class: 'btn primary', type: 'submit' }, 'Lưu');
+    const value = h('input', { name: 'value', type: 'password', placeholder: 'value', autocomplete: 'off', spellcheck: 'false' });
+    const add = h('button', { class: 'btn primary', type: 'submit' }, 'Save');
     const form = h('form', { class: 'card-body', novalidate: true },
       h('div', { class: 'row', style: 'align-items:end' },
-        h('div', { class: 'field', style: 'flex:1;min-width:160px' }, h('label', null, 'Tên'), key),
-        h('div', { class: 'field', style: 'flex:2;min-width:200px;margin-top:0' }, h('label', null, 'Giá trị'), value),
+        h('div', { class: 'field', style: 'flex:1;min-width:160px' }, h('label', null, 'Name'), key),
+        h('div', { class: 'field', style: 'flex:2;min-width:200px;margin-top:0' }, h('label', null, 'Value'), value),
         add),
-      h('p', { class: 'hint', style: 'margin-top:8px' }, 'Đọc trong function bằng ', h('code', null, 'process.env.TEN'), '. Áp dụng ngay cho lượt gọi kế tiếp, không cần deploy lại. Giá trị được mã hoá khi lưu.'));
+      h('p', { class: 'hint', style: 'margin-top:8px' }, 'Read it in functions with ', h('code', null, 'process.env.NAME'), '. Takes effect on the next invocation, no redeploy needed. Values are encrypted at rest.'));
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       busy(add, true);
-      try { await api('PUT', '/api/projects/' + slug + '/env', { key: key.value.trim(), value: value.value }); toast('Đã lưu ' + key.value.trim() + '.'); render(); }
+      try { await api('PUT', '/api/projects/' + slug + '/env', { key: key.value.trim(), value: value.value }); toast('Saved ' + key.value.trim() + '.'); render(); }
       catch (err) { fieldError(form, err); busy(add, false); }
     });
     const list = r.env.length ? h('ul', { class: 'list' }, r.env.map((v) => {
       const val = h('code', { class: 'truncate', style: 'max-width:100%', text: '••••••••' });
       let shown = false;
-      const reveal = h('button', { class: 'btn sm ghost', type: 'button', 'aria-pressed': 'false' }, 'Hiện');
-      reveal.addEventListener('click', () => { shown = !shown; val.textContent = shown ? v.value : '••••••••'; reveal.textContent = shown ? 'Ẩn' : 'Hiện'; reveal.setAttribute('aria-pressed', String(shown)); });
-      const del = h('button', { class: 'btn sm danger', type: 'button', 'aria-label': 'Xoá ' + v.key }, icon('trash'));
+      const reveal = h('button', { class: 'btn sm ghost', type: 'button', 'aria-pressed': 'false' }, 'Show');
+      reveal.addEventListener('click', () => { shown = !shown; val.textContent = shown ? v.value : '••••••••'; reveal.textContent = shown ? 'Hide' : 'Show'; reveal.setAttribute('aria-pressed', String(shown)); });
+      const del = h('button', { class: 'btn sm danger', type: 'button', 'aria-label': 'Delete ' + v.key }, icon('trash'));
       del.addEventListener('click', async () => {
-        if (!(await confirmDialog({ title: 'Xoá biến ' + v.key + '?', ok: 'Xoá', danger: true }))) return;
-        await api('DELETE', '/api/projects/' + slug + '/env/' + encodeURIComponent(v.key)); toast('Đã xoá.'); render();
+        if (!(await confirmDialog({ title: 'Delete ' + v.key + '?', ok: 'Delete', danger: true }))) return;
+        await api('DELETE', '/api/projects/' + slug + '/env/' + encodeURIComponent(v.key)); toast('Deleted.'); render();
       });
       return h('li', null, h('code', { style: 'font-weight:600', text: v.key }), h('div', { class: 'grow', style: 'display:flex' }, val), h('span', { class: 'muted small hide-sm', text: ago(v.updatedAt) }), reveal, del);
-    })) : h('div', { class: 'empty' }, icon('key'), 'Chưa có biến nào.');
-    return projectShell(p, 'env', h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Biến môi trường')), form, h('div', { style: 'border-top:1px solid var(--border)' }, list)));
+    })) : h('div', { class: 'empty' }, icon('key'), 'No variables yet.');
+    return projectShell(p, 'env', h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Environment variables')), form, h('div', { style: 'border-top:1px solid var(--border)' }, list)));
   }, { auth: true });
 
   // ---------- KV ----------
   route('/dashboard/p/:slug/kv', async ({ slug }, q) => {
     const prefix = q.get('prefix') || '';
     const [{ project: p }, r] = await Promise.all([api('GET', '/api/projects/' + slug), api('GET', '/api/projects/' + slug + '/kv?prefix=' + encodeURIComponent(prefix))]);
-    const search = h('input', { type: 'search', placeholder: 'Lọc theo tiền tố key…', value: prefix, 'aria-label': 'Lọc theo tiền tố' });
+    const search = h('input', { type: 'search', placeholder: 'Filter by key prefix…', value: prefix, 'aria-label': 'Filter by prefix' });
     search.addEventListener('keydown', (e) => { if (e.key === 'Enter') go('/dashboard/p/' + slug + '/kv' + (search.value ? '?prefix=' + encodeURIComponent(search.value) : ''), true); });
     const editor = h('section', { class: 'card', hidden: true });
     const openEditor = async (k) => {
       let val = '';
       if (k) { try { val = (await api('GET', '/api/projects/' + slug + '/kv/item?key=' + encodeURIComponent(k))).value; } catch (e) { return toast(e.message, 'error'); } }
-      try { val = JSON.stringify(JSON.parse(val), null, 2); } catch (e) { /* giữ nguyên */ }
+      try { val = JSON.stringify(JSON.parse(val), null, 2); } catch (e) { /* keep as is */ }
       const kIn = h('input', { name: 'key', type: 'text', value: k || '', readonly: Boolean(k), spellcheck: 'false' });
       const vIn = h('textarea', { name: 'value', spellcheck: 'false' });
       vIn.value = val || '""';
-      const save = h('button', { class: 'btn primary', type: 'submit' }, 'Lưu');
+      const save = h('button', { class: 'btn primary', type: 'submit' }, 'Save');
       const f = h('form', { novalidate: true },
-        h('div', { class: 'card-head' }, h('h2', null, k ? 'Sửa key' : 'Thêm key'), h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { editor.hidden = true; } }, 'Đóng')),
-        h('div', { class: 'card-body' }, h('div', { class: 'field' }, h('label', null, 'Key'), kIn), h('div', { class: 'field' }, h('label', null, 'Giá trị (JSON)'), vIn)),
-        h('div', { class: 'card-foot' }, h('span', { class: 'hint' }, 'Chuỗi phải đặt trong dấu ngoặc kép.'), save));
+        h('div', { class: 'card-head' }, h('h2', null, k ? 'Edit key' : 'Add key'), h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { editor.hidden = true; } }, 'Close')),
+        h('div', { class: 'card-body' }, h('div', { class: 'field' }, h('label', null, 'Key'), kIn), h('div', { class: 'field' }, h('label', null, 'Value (JSON)'), vIn)),
+        h('div', { class: 'card-foot' }, h('span', { class: 'hint' }, 'Strings must be wrapped in double quotes.'), save));
       f.addEventListener('submit', async (e) => {
         e.preventDefault(); busy(save, true);
-        try { await api('PUT', '/api/projects/' + slug + '/kv/item', { key: kIn.value, value: vIn.value }); toast('Đã lưu.'); render(); }
+        try { await api('PUT', '/api/projects/' + slug + '/kv/item', { key: kIn.value, value: vIn.value }); toast('Saved.'); render(); }
         catch (err) { fieldError(f, err); busy(save, false); }
       });
       editor.replaceChildren(f); editor.hidden = false; (k ? vIn : kIn).focus();
     };
     const pct = Math.min(100, Math.round((r.usage.bytes / r.usage.quota) * 100));
     const list = r.keys.length ? h('ul', { class: 'list' }, r.keys.map((k) => {
-      const del = h('button', { class: 'btn sm danger', type: 'button', 'aria-label': 'Xoá ' + k.key }, icon('trash'));
+      const del = h('button', { class: 'btn sm danger', type: 'button', 'aria-label': 'Delete ' + k.key }, icon('trash'));
       del.addEventListener('click', async () => {
-        if (!(await confirmDialog({ title: 'Xoá key này?', text: k.key, ok: 'Xoá', danger: true }))) return;
+        if (!(await confirmDialog({ title: 'Delete this key?', text: k.key, ok: 'Delete', danger: true }))) return;
         await api('DELETE', '/api/projects/' + slug + '/kv/item?key=' + encodeURIComponent(k.key)); render();
       });
       return h('li', null,
         h('button', { class: 'btn sm ghost grow', type: 'button', style: 'justify-content:flex-start;min-width:0', onclick: () => openEditor(k.key) }, h('code', { class: 'truncate', text: k.key })),
         h('span', { class: 'muted small', text: bytes(k.size) }),
-        h('span', { class: 'muted small hide-sm', text: k.expiresAt ? 'hết hạn ' + new Date(k.expiresAt).toLocaleString('vi-VN') : ago(k.updatedAt) }),
+        h('span', { class: 'muted small hide-sm', text: k.expiresAt ? 'expires ' + new Date(k.expiresAt).toLocaleString('en-US') : ago(k.updatedAt) }),
         del);
-    })) : h('div', { class: 'empty' }, icon('database'), prefix ? 'Không có key nào khớp.' : 'KV đang trống. Function ghi dữ liệu bằng kv.set().');
+    })) : h('div', { class: 'empty' }, icon('database'), prefix ? 'No matching keys.' : 'The KV store is empty. Functions write to it with kv.set().');
     return projectShell(p, 'kv', h('div', { class: 'stack' }, editor, h('section', { class: 'card' },
       h('div', { class: 'card-head' }, h('div', null, h('h2', null, 'KV store'), h('p', { class: 'muted small', text: r.usage.keys + ' key · ' + bytes(r.usage.bytes) + ' / ' + bytes(r.usage.quota) + ' (' + pct + '%)' })),
-        h('button', { class: 'btn sm', type: 'button', onclick: () => openEditor(null) }, icon('plus'), 'Thêm key')),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => openEditor(null) }, icon('plus'), 'Add key')),
       h('div', { class: 'card-body', style: 'padding-bottom:12px' }, search),
       list,
-      r.cursor ? h('div', { class: 'card-foot' }, h('span', { class: 'muted small' }, 'Còn nữa, hãy lọc theo tiền tố để thu hẹp.')) : null)));
+      r.cursor ? h('div', { class: 'card-foot' }, h('span', { class: 'muted small' }, 'More keys exist. Filter by prefix to narrow down.')) : null)));
   }, { auth: true });
 
-  // ---------- Cài đặt project ----------
+  // ---------- Project settings ----------
   route('/dashboard/p/:slug/settings', async ({ slug }) => {
     const r = await api('GET', '/api/projects/' + slug);
     const p = r.project;
 
-    // ---- Domain: subdomain + domain gốc ----
+    // ---- Domain: subdomain + base domain ----
     const subInput = h('input', { name: 'slug', type: 'text', value: p.slug, required: true, maxlength: 40, spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Subdomain' });
     const domainList = r.domains && r.domains.length ? r.domains : [r.domain];
-    const domSel = h('select', { name: 'domain', 'aria-label': 'Domain gốc' }, domainList.map((d) => h('option', { value: d, text: '.' + d, selected: d === p.domain })));
+    const domSel = h('select', { name: 'domain', 'aria-label': 'Base domain' }, domainList.map((d) => h('option', { value: d, text: '.' + d, selected: d === p.domain })));
     const domPreview = h('p', { class: 'hint' });
-    const updDom = () => { domPreview.textContent = 'Link mới: https://' + (subInput.value || p.slug) + '.' + domSel.value; };
+    const updDom = () => { domPreview.textContent = 'New URL: https://' + (subInput.value || p.slug) + '.' + domSel.value; };
     subInput.addEventListener('input', () => { subInput.value = subInput.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+/, ''); updDom(); });
     domSel.addEventListener('change', updDom);
     updDom();
-    const saveDom = h('button', { class: 'btn primary', type: 'submit' }, 'Đổi domain');
+    const saveDom = h('button', { class: 'btn primary', type: 'submit' }, 'Change domain');
     const domForm = h('form', { class: 'card', novalidate: true },
       h('div', { class: 'card-head' }, h('h2', null, 'Domain')),
       h('div', { class: 'card-body' },
         h('div', { class: 'field' }, h('label', null, 'Subdomain'), h('div', { class: 'input-group' }, subInput, domainList.length > 1 ? domSel : h('span', { class: 'addon', text: '.' + domainList[0] })), domPreview,
-          h('p', { class: 'hint' }, 'Đổi xong link cũ ngừng hoạt động. Đổi domain gốc thì link ở domain cũ tự chuyển sang domain mới.'))),
+          h('p', { class: 'hint' }, 'Changing the subdomain retires the old URL. Changing the base domain redirects the old URL to the new one.'))),
       h('div', { class: 'card-foot' }, h('span'), saveDom));
     domForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (subInput.value === p.slug && domSel.value === p.domain) return toast('Không có gì thay đổi.');
-      const ok = await confirmDialog({ title: 'Đổi domain?', text: 'Link mới: ' + domPreview.textContent.replace('Link mới: ', '') + '. Link hiện tại ' + host(p.url) + (subInput.value !== p.slug ? ' sẽ ngừng hoạt động.' : ' sẽ chuyển hướng sang link mới.'), ok: 'Đổi domain' });
+      if (subInput.value === p.slug && domSel.value === p.domain) return toast('Nothing changed.');
+      const ok = await confirmDialog({ title: 'Change domain?', text: 'New URL: ' + domPreview.textContent.replace('New URL: ', '') + '. The current URL ' + host(p.url) + (subInput.value !== p.slug ? ' will stop working.' : ' will redirect to the new one.'), ok: 'Change domain' });
       if (!ok) return;
       busy(saveDom, true);
       try {
         const res = await api('PATCH', '/api/projects/' + slug, { slug: subInput.value, domain: domSel.value });
-        toast('Đã đổi domain.');
+        toast('Domain changed.');
         go('/dashboard/p/' + res.project.slug + '/settings', true);
       } catch (err) { fieldError(domForm, err); }
       finally { busy(saveDom, false); }
     });
 
-    // ---- Domain riêng ----
+    // ---- Custom domains ----
     const customBox = h('div', { class: 'stack', style: 'gap:12px' });
     const drawCustom = (list) => {
       customBox.replaceChildren(...(list.length ? list.map((c) => {
-        const verify = h('button', { class: 'btn sm', type: 'button' }, 'Kiểm tra');
-        const del = h('button', { class: 'btn sm ghost', type: 'button' }, 'Gỡ');
+        const verify = h('button', { class: 'btn sm', type: 'button' }, 'Verify');
+        const del = h('button', { class: 'btn sm ghost', type: 'button' }, 'Remove');
         verify.addEventListener('click', async () => {
           busy(verify, true);
-          try { const res = await api('POST', '/api/projects/' + slug + '/domains/' + encodeURIComponent(c.host) + '/verify', {}); toast('Đã xác minh ' + c.host + '.'); drawCustom(res.customDomains); }
+          try { const res = await api('POST', '/api/projects/' + slug + '/domains/' + encodeURIComponent(c.host) + '/verify', {}); toast('Verified ' + c.host + '.'); drawCustom(res.customDomains); }
           catch (err) { toast(err.message, 'error'); } finally { busy(verify, false); }
         });
         del.addEventListener('click', async () => {
-          if (!(await confirmDialog({ title: 'Gỡ ' + c.host + '?', text: 'Domain này sẽ ngừng trỏ tới project.', ok: 'Gỡ', danger: true }))) return;
+          if (!(await confirmDialog({ title: 'Remove ' + c.host + '?', text: 'This domain will stop pointing to the project.', ok: 'Remove', danger: true }))) return;
           const res = await api('DELETE', '/api/projects/' + slug + '/domains/' + encodeURIComponent(c.host)); drawCustom(res.customDomains);
         });
         return h('div', { class: 'custom-domain' },
-          h('div', { class: 'row' }, h('b', { class: 'mono grow truncate', text: c.host }), c.verified ? h('span', { class: 'badge ready', text: 'Đang hoạt động' }) : h('span', { class: 'badge plain', text: 'Chờ xác minh' }), c.verified ? null : verify, del),
+          h('div', { class: 'row' }, h('b', { class: 'mono grow truncate', text: c.host }), c.verified ? h('span', { class: 'badge ready', text: 'Active' }) : h('span', { class: 'badge plain', text: 'Pending' }), c.verified ? null : verify, del),
           c.verified ? null : h('div', { class: 'dns-steps small' },
-            h('p', { class: 'muted' }, '1. Thêm bản ghi TXT để xác minh bạn sở hữu domain:'),
-            h('div', { class: 'dns-row' }, h('span', { class: 'muted', text: 'TXT' }), h('code', { text: c.txtName }), h('code', { text: c.txtValue }), h('button', { class: 'btn sm ghost', type: 'button', onclick: () => copy(c.txtValue) }, icon('copy'), h('span', { class: 'sr-only' }, 'Sao chép'))),
-            h('p', { class: 'muted' }, '2. Trỏ domain về Hostify (bật proxy Cloudflare):'),
+            h('p', { class: 'muted' }, '1. Add this TXT record to prove you own the domain:'),
+            h('div', { class: 'dns-row' }, h('span', { class: 'muted', text: 'TXT' }), h('code', { text: c.txtName }), h('code', { text: c.txtValue }), h('button', { class: 'btn sm ghost', type: 'button', onclick: () => copy(c.txtValue) }, icon('copy'), h('span', { class: 'sr-only' }, 'Copy'))),
+            h('p', { class: 'muted' }, '2. Point the domain to Hostify (Cloudflare proxy on):'),
             h('div', { class: 'dns-row' }, h('span', { class: 'muted', text: 'CNAME' }), h('code', { text: c.host }), h('code', { text: host(p.url) })),
-            h('p', { class: 'muted' }, 'Rồi bấm Kiểm tra. CNAME tới domain Cloudflare khác tài khoản có thể bị chặn; khi đó nhờ admin hướng dẫn trỏ thẳng về server.')));
-      }) : [h('p', { class: 'muted small' }, 'Chưa có domain riêng.')]));
+            h('p', { class: 'muted' }, 'Then click Verify. A CNAME to a domain on another Cloudflare account may be blocked; if so, ask the admin how to point it at the server directly.')));
+      }) : [h('p', { class: 'muted small' }, 'No custom domains yet.')]));
     };
     drawCustom(p.customDomains || []);
-    const newHost = h('input', { type: 'text', placeholder: 'www.ten-ban.com', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Domain riêng' });
-    const addHost = h('button', { class: 'btn', type: 'submit' }, icon('plus'), 'Thêm');
+    const newHost = h('input', { type: 'text', placeholder: 'www.example.com', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Custom domain' });
+    const addHost = h('button', { class: 'btn', type: 'submit' }, icon('plus'), 'Add');
     const customForm = h('form', { class: 'row', novalidate: true, style: 'flex-wrap:nowrap' }, newHost, addHost);
     customForm.addEventListener('submit', async (e) => {
       e.preventDefault(); busy(addHost, true);
@@ -858,205 +878,205 @@
       catch (err) { toast(err.message, 'error'); } finally { busy(addHost, false); }
     });
     const custom = h('section', { class: 'card' },
-      h('div', { class: 'card-head' }, h('h2', null, 'Domain riêng')),
-      h('div', { class: 'card-body stack', style: 'gap:16px' }, h('p', { class: 'muted small' }, 'Gắn domain bạn sở hữu (vd www.ten-ban.com) vào project.'), customForm, customBox));
+      h('div', { class: 'card-head' }, h('h2', null, 'Custom domains')),
+      h('div', { class: 'card-body stack', style: 'gap:16px' }, h('p', { class: 'muted small' }, 'Attach a domain you own (e.g. www.example.com) to this project.'), customForm, customBox));
 
     // ---- Build ----
     const buildCard = h('section', { class: 'card' },
-      h('div', { class: 'card-head' }, h('h2', null, 'Build'), r.canBuild ? h('span', { class: 'badge ready', text: 'Được phép' }) : h('span', { class: 'badge plain', text: 'Chưa bật' })),
+      h('div', { class: 'card-head' }, h('h2', null, 'Build'), r.canBuild ? h('span', { class: 'badge ready', text: 'Enabled' }) : h('span', { class: 'badge plain', text: 'Disabled' })),
       h('div', { class: 'card-body stack', style: 'gap:8px' },
-        h('p', { class: 'small muted' }, 'Repo có package.json với script build (React, Vite, Vue, Svelte, Astro, Next export, Angular…) sẽ được cài và build tự động, tối đa ' + lim('buildMinutes', 15) + ' phút. Biến môi trường của project (vd VITE_API_URL) dùng được lúc build.'),
-        r.canBuild ? null : h('p', { class: 'small' }, 'Tài khoản của bạn chưa được bật build trên server. Nhờ admin bật, hoặc build sẵn bằng GitHub Actions.'),
-        h('a', { class: 'small', href: '/docs#d-build' }, 'Cách cấu hình build')));
-    const repo = h('input', { name: 'repo', type: 'text', value: p.repo, placeholder: 'owner/ten-repo', spellcheck: 'false' });
+        h('p', { class: 'small muted' }, 'Repos with a package.json build script (React, Vite, Vue, Svelte, Astro, Next export, Angular…) are installed and built automatically in an isolated sandbox, up to ' + lim('buildMinutes', 15) + ' minutes. Project environment variables (e.g. VITE_API_URL) are available during the build.'),
+        r.canBuild ? null : h('p', { class: 'small' }, 'Server-side builds are not enabled for your account. Ask an admin, or build with GitHub Actions.'),
+        h('a', { class: 'small', href: '/docs#d-build' }, 'Build configuration')));
+    const repo = h('input', { name: 'repo', type: 'text', value: p.repo, placeholder: 'owner/repo', spellcheck: 'false' });
     const branch = h('input', { name: 'branch', type: 'text', value: p.branch, spellcheck: 'false' });
-    const rootDir = h('input', { name: 'rootDir', type: 'text', value: p.rootDir, placeholder: '(gốc repo)', spellcheck: 'false' });
+    const rootDir = h('input', { name: 'rootDir', type: 'text', value: p.rootDir, placeholder: '(repo root)', spellcheck: 'false' });
     const auto = h('input', { type: 'checkbox', checked: p.autoDeploy });
-    const save = h('button', { class: 'btn primary', type: 'submit' }, 'Lưu thay đổi');
+    const save = h('button', { class: 'btn primary', type: 'submit' }, 'Save changes');
     const git = h('form', { class: 'card', novalidate: true },
       h('div', { class: 'card-head' }, h('h2', null, 'Git')),
       h('div', { class: 'card-body' },
-        h('div', { class: 'field' }, h('label', null, 'Repo GitHub'), repo, h('p', { class: 'hint' }, 'Để trống nếu chỉ deploy bằng file tải lên.')),
+        h('div', { class: 'field' }, h('label', null, 'Repo GitHub'), repo, h('p', { class: 'hint' }, 'Leave empty to deploy from uploads only.')),
         h('div', { class: 'row', style: 'align-items:start;margin-top:16px' },
-          h('div', { class: 'field', style: 'flex:1;min-width:160px' }, h('label', null, 'Nhánh production'), branch),
-          h('div', { class: 'field', style: 'flex:1;min-width:160px;margin-top:0' }, h('label', null, 'Thư mục gốc'), rootDir)),
-        h('label', { class: 'check', style: 'margin-top:16px' }, auto, h('span', null, 'Tự deploy khi push', h('br'), h('span', { class: 'hint' }, 'Push lên nhánh production → cập nhật link chính. Nhánh khác → tạo bản xem trước.')))),
+          h('div', { class: 'field', style: 'flex:1;min-width:160px' }, h('label', null, 'Production branch'), branch),
+          h('div', { class: 'field', style: 'flex:1;min-width:160px;margin-top:0' }, h('label', null, 'Root directory'), rootDir)),
+        h('label', { class: 'check', style: 'margin-top:16px' }, auto, h('span', null, 'Deploy on push', h('br'), h('span', { class: 'hint' }, 'Pushes to the production branch update the main URL. Other branches get preview deployments.')))),
       h('div', { class: 'card-foot' }, h('span'), save));
     git.addEventListener('submit', async (e) => {
       e.preventDefault(); busy(save, true);
       try {
         const res = await api('PATCH', '/api/projects/' + slug, { repo: repo.value, branch: branch.value, rootDir: rootDir.value, autoDeploy: auto.checked });
-        toast(res.webhook && res.webhook.auto ? 'Đã lưu và gắn webhook GitHub.' : 'Đã lưu.');
+        toast(res.webhook && res.webhook.auto ? 'Saved and GitHub webhook installed.' : 'Saved.');
       } catch (err) { fieldError(git, err); }
       finally { busy(save, false); }
     });
 
     const secretRow = (label, value, what, hint) => {
       const code = h('code', { class: 'truncate', style: 'flex:1;min-width:0;display:block;padding:8px', text: value });
-      const rotate = h('button', { class: 'btn sm', type: 'button' }, 'Tạo mới');
+      const rotate = h('button', { class: 'btn sm', type: 'button' }, 'Regenerate');
       rotate.addEventListener('click', async () => {
-        if (!(await confirmDialog({ title: 'Tạo ' + label.toLowerCase() + ' mới?', text: 'Giá trị cũ sẽ ngừng hoạt động ngay.', ok: 'Tạo mới' }))) return;
-        await api('POST', '/api/projects/' + slug + '/rotate-secrets', { what }); toast('Đã tạo mới.'); render();
+        if (!(await confirmDialog({ title: 'Regenerate ' + label.toLowerCase() + '?', text: 'The old value stops working immediately.', ok: 'Regenerate' }))) return;
+        await api('POST', '/api/projects/' + slug + '/rotate-secrets', { what }); toast('Regenerated.'); render();
       });
-      return h('div', { class: 'field' }, h('label', null, label), h('div', { class: 'row', style: 'flex-wrap:nowrap' }, code, h('button', { class: 'btn sm', type: 'button', onclick: () => copy(value) }, icon('copy'), h('span', { class: 'sr-only' }, 'Sao chép')), what ? rotate : null), hint ? h('p', { class: 'hint' }, hint) : null);
+      return h('div', { class: 'field' }, h('label', null, label), h('div', { class: 'row', style: 'flex-wrap:nowrap' }, code, h('button', { class: 'btn sm', type: 'button', onclick: () => copy(value) }, icon('copy'), h('span', { class: 'sr-only' }, 'Copy')), what ? rotate : null), hint ? h('p', { class: 'hint' }, hint) : null);
     };
-    const autoHook = me.github && p.repo ? h('button', { class: 'btn sm', type: 'button' }, icon('github'), 'Tự gắn webhook vào repo') : null;
+    const autoHook = me.github && p.repo ? h('button', { class: 'btn sm', type: 'button' }, icon('github'), 'Install webhook on repo') : null;
     if (autoHook) autoHook.addEventListener('click', async () => {
       busy(autoHook, true);
-      try { await api('POST', '/api/projects/' + slug + '/webhook', {}); toast('Đã gắn webhook.'); } catch (e) { toast(e.message, 'error'); }
+      try { await api('POST', '/api/projects/' + slug + '/webhook', {}); toast('Webhook installed.'); } catch (e) { toast(e.message, 'error'); }
       finally { busy(autoHook, false); }
     });
     const hooks = h('section', { class: 'card' },
       h('div', { class: 'card-head' }, h('h2', null, 'Webhook & deploy hook'), autoHook),
       h('div', { class: 'card-body' },
-        h('p', { class: 'muted small', style: 'margin-bottom:16px' }, 'Muốn tự deploy khi push mà chưa liên kết GitHub: vào repo → Settings → Webhooks → Add webhook, dán Payload URL và Secret dưới đây, Content type chọn application/json, sự kiện "Just the push event".'),
+        h('p', { class: 'muted small', style: 'margin-bottom:16px' }, 'To deploy on push without linking GitHub: open the repo → Settings → Webhooks → Add webhook, paste the Payload URL and Secret below, set Content type to application/json and choose "Just the push event".'),
         secretRow('Payload URL', r.webhookUrl),
         h('div', { style: 'margin-top:16px' }, secretRow('Secret', p.webhookSecret, 'webhookSecret')),
-        h('div', { style: 'margin-top:16px' }, secretRow('Deploy hook', r.deployHookUrl, 'deployHook', 'Gửi POST tới URL này (vd từ cron hoặc CI) để deploy lại nhánh production.'))));
+        h('div', { style: 'margin-top:16px' }, secretRow('Deploy hook', r.deployHookUrl, 'deployHook', 'Send a POST to this URL (e.g. from cron or CI) to redeploy the production branch.'))));
 
     const danger = h('section', { class: 'card danger-zone' },
-      h('div', { class: 'card-head' }, h('h2', null, 'Xoá project')),
-      h('div', { class: 'card-body' }, h('p', { class: 'muted' }, 'Xoá vĩnh viễn project, toàn bộ deployment, biến môi trường, KV và log. Link ' + host(p.url) + ' sẽ ngừng hoạt động.')),
+      h('div', { class: 'card-head' }, h('h2', null, 'Delete project')),
+      h('div', { class: 'card-body' }, h('p', { class: 'muted' }, 'Permanently deletes the project with all deployments, environment variables, KV data and logs. ' + host(p.url) + ' will stop working.')),
       h('div', { class: 'card-foot' }, h('span'), h('button', {
         class: 'btn danger solid', type: 'button',
         onclick: async () => {
-          const ok = await confirmDialog({ title: 'Xoá project ' + p.slug + '?', text: 'Hành động này không hoàn tác được.', typeToConfirm: p.slug, ok: 'Xoá vĩnh viễn', danger: true });
+          const ok = await confirmDialog({ title: 'Delete ' + p.slug + '?', text: 'This cannot be undone.', typeToConfirm: p.slug, ok: 'Delete forever', danger: true });
           if (!ok) return;
-          try { await api('DELETE', '/api/projects/' + slug, { confirm: ok }); toast('Đã xoá project.'); go('/dashboard', true); } catch (e) { toast(e.message, 'error'); }
+          try { await api('DELETE', '/api/projects/' + slug, { confirm: ok }); toast('Project deleted.'); go('/dashboard', true); } catch (e) { toast(e.message, 'error'); }
         },
-      }, 'Xoá project…')));
+      }, 'Delete project…')));
     return projectShell(p, 'settings', h('div', { class: 'stack', style: 'max-width:760px' }, domForm, custom, git, buildCard, hooks, danger));
   }, { auth: true });
 
-  // ---------- Tài khoản ----------
+  // ---------- Account ----------
   route('/dashboard/account', async (p, q) => {
     const sessions = (await api('GET', '/api/auth/sessions')).sessions;
-    const msg = q.get('linked') === 'github' ? h('div', { class: 'alert success', role: 'status' }, 'Đã liên kết GitHub.')
-      : q.get('error') === 'github_taken' ? h('div', { class: 'alert error', role: 'alert' }, 'Tài khoản GitHub này đã gắn với một tài khoản Hostify khác.') : null;
+    const msg = q.get('linked') === 'github' ? h('div', { class: 'alert success', role: 'status' }, 'GitHub linked.')
+      : q.get('error') === 'github_taken' ? h('div', { class: 'alert error', role: 'alert' }, 'This GitHub account is already linked to another Hostify account.') : null;
 
     const name = h('input', { name: 'name', type: 'text', value: me.name, maxlength: 60, autocomplete: 'name' });
     const email = h('input', { name: 'email', type: 'email', value: me.email || '', autocomplete: 'email' });
-    const saveProfile = h('button', { class: 'btn primary', type: 'submit' }, 'Lưu');
+    const saveProfile = h('button', { class: 'btn primary', type: 'submit' }, 'Save');
     const profile = h('form', { class: 'card', novalidate: true },
-      h('div', { class: 'card-head' }, h('h2', null, 'Hồ sơ')),
-      h('div', { class: 'card-body' }, h('div', { class: 'field' }, h('label', null, 'Tên hiển thị'), name), h('div', { class: 'field' }, h('label', null, 'Email'), email)),
-      h('div', { class: 'card-foot' }, h('span', { class: 'muted small' }, 'Tham gia ' + new Date(me.createdAt).toLocaleDateString('vi-VN')), saveProfile));
+      h('div', { class: 'card-head' }, h('h2', null, 'Profile')),
+      h('div', { class: 'card-body' }, h('div', { class: 'field' }, h('label', null, 'Display name'), name), h('div', { class: 'field' }, h('label', null, 'Email'), email)),
+      h('div', { class: 'card-foot' }, h('span', { class: 'muted small' }, 'Joined ' + new Date(me.createdAt).toLocaleDateString('en-US')), saveProfile));
     profile.addEventListener('submit', async (e) => {
       e.preventDefault(); busy(saveProfile, true);
-      try { me = (await api('PATCH', '/api/auth/me', { name: name.value, email: email.value })).user; toast('Đã lưu hồ sơ.'); }
+      try { me = (await api('PATCH', '/api/auth/me', { name: name.value, email: email.value })).user; toast('Profile saved.'); }
       catch (err) { fieldError(profile, err); }
       finally { busy(saveProfile, false); }
     });
 
     const cur = h('input', { name: 'current', type: 'password', autocomplete: 'current-password' });
     const nxt = h('input', { name: 'next', type: 'password', autocomplete: 'new-password', minlength: 8 });
-    const savePw = h('button', { class: 'btn primary', type: 'submit' }, me.hasPassword ? 'Đổi mật khẩu' : 'Đặt mật khẩu');
+    const savePw = h('button', { class: 'btn primary', type: 'submit' }, me.hasPassword ? 'Change password' : 'Set password');
     const pwForm = h('form', { class: 'card', novalidate: true },
-      h('div', { class: 'card-head' }, h('h2', null, 'Mật khẩu')),
+      h('div', { class: 'card-head' }, h('h2', null, 'Password')),
       h('div', { class: 'card-body' },
-        me.hasPassword ? h('div', { class: 'field' }, h('label', null, 'Mật khẩu hiện tại'), cur) : h('p', { class: 'muted small', style: 'margin-bottom:16px' }, 'Bạn đang đăng nhập bằng GitHub. Đặt mật khẩu để có thể đăng nhập bằng email.'),
-        h('div', { class: 'field' }, h('label', null, 'Mật khẩu mới'), nxt, h('p', { class: 'hint' }, 'Ít nhất 8 ký tự. Các thiết bị khác sẽ bị đăng xuất.'))),
+        me.hasPassword ? h('div', { class: 'field' }, h('label', null, 'Current password'), cur) : h('p', { class: 'muted small', style: 'margin-bottom:16px' }, 'You sign in with GitHub. Set a password to also sign in with your email.'),
+        h('div', { class: 'field' }, h('label', null, 'New password'), nxt, h('p', { class: 'hint' }, 'At least 8 characters. Other devices will be signed out.'))),
       h('div', { class: 'card-foot' }, h('span'), savePw));
     pwForm.addEventListener('submit', async (e) => {
       e.preventDefault(); busy(savePw, true);
-      try { await api('POST', '/api/auth/password', { current: cur.value, next: nxt.value }); toast('Đã cập nhật mật khẩu.'); me.hasPassword = true; render(); }
+      try { await api('POST', '/api/auth/password', { current: cur.value, next: nxt.value }); toast('Password updated.'); me.hasPassword = true; render(); }
       catch (err) { fieldError(pwForm, err); busy(savePw, false); }
     });
 
     const gh = h('section', { class: 'card' },
       h('div', { class: 'card-head' }, h('h2', null, 'GitHub')),
       h('div', { class: 'card-body' }, me.github
-        ? h('div', { class: 'row' }, icon('github'), h('span', null, 'Đã liên kết ', h('strong', { text: '@' + me.github })), h('span', { class: 'spacer' }),
-          h('a', { class: 'btn sm', href: '/auth/github' }, 'Cấp lại quyền'),
+        ? h('div', { class: 'row' }, icon('github'), h('span', null, 'Linked as ', h('strong', { text: '@' + me.github })), h('span', { class: 'spacer' }),
+          h('a', { class: 'btn sm', href: '/auth/github' }, 'Re-authorize'),
           h('button', { class: 'btn sm danger', type: 'button', onclick: async () => {
-            if (!(await confirmDialog({ title: 'Gỡ liên kết GitHub?', text: 'Repo private sẽ không deploy được nữa cho đến khi liên kết lại.', ok: 'Gỡ', danger: true }))) return;
-            try { await api('DELETE', '/api/auth/github', {}); me.github = null; toast('Đã gỡ GitHub.'); render(); } catch (e) { toast(e.message, 'error'); }
-          } }, 'Gỡ'))
-        : meta.github ? h('div', { class: 'row' }, h('p', { class: 'muted grow' }, 'Liên kết để deploy repo private và tự gắn webhook.'), h('a', { class: 'btn', href: '/auth/github' }, icon('github'), 'Liên kết GitHub'))
-          : h('p', { class: 'muted' }, 'Máy chủ chưa bật GitHub OAuth. Repo công khai vẫn deploy được bình thường.')));
+            if (!(await confirmDialog({ title: 'Unlink GitHub?', text: 'Private repos cannot be deployed until you link it again.', ok: 'Unlink', danger: true }))) return;
+            try { await api('DELETE', '/api/auth/github', {}); me.github = null; toast('GitHub unlinked.'); render(); } catch (e) { toast(e.message, 'error'); }
+          } }, 'Unlink'))
+        : meta.github ? h('div', { class: 'row' }, h('p', { class: 'muted grow' }, 'Link GitHub to deploy private repos and install webhooks automatically.'), h('a', { class: 'btn', href: '/auth/github' }, icon('github'), 'Link GitHub'))
+          : h('p', { class: 'muted' }, 'GitHub OAuth is not enabled on this server. Public repos still deploy normally.')));
 
     const sessList = h('ul', { class: 'list' }, sessions.map((s) => h('li', null,
-      h('div', { class: 'grow' }, h('div', { class: 'truncate small', text: s.userAgent || 'Thiết bị không rõ' }), h('div', { class: 'muted small', text: 'Hoạt động ' + ago(s.lastSeen) })),
-      s.current ? h('span', { class: 'badge ready', text: 'Thiết bị này' }) : null)));
+      h('div', { class: 'grow' }, h('div', { class: 'truncate small', text: s.userAgent || 'Unknown device' }), h('div', { class: 'muted small', text: 'Active ' + ago(s.lastSeen) })),
+      s.current ? h('span', { class: 'badge ready', text: 'This device' }) : null)));
     const sess = h('section', { class: 'card' },
-      h('div', { class: 'card-head' }, h('h2', null, 'Phiên đăng nhập'), h('span', { class: 'muted small', text: sessions.length + ' thiết bị' })),
+      h('div', { class: 'card-head' }, h('h2', null, 'Sessions'), h('span', { class: 'muted small', text: sessions.length + (sessions.length === 1 ? ' device' : ' devices') })),
       sessList,
       h('div', { class: 'card-foot' },
-        h('button', { class: 'btn sm', type: 'button', disabled: sessions.length < 2, onclick: async () => { await api('POST', '/api/auth/logout-all', { keepCurrent: true }); toast('Đã đăng xuất các thiết bị khác.'); render(); } }, 'Đăng xuất thiết bị khác'),
+        h('button', { class: 'btn sm', type: 'button', disabled: sessions.length < 2, onclick: async () => { await api('POST', '/api/auth/logout-all', { keepCurrent: true }); toast('Other devices signed out.'); render(); } }, 'Sign out other devices'),
         h('button', { class: 'btn sm danger', type: 'button', onclick: async () => {
-          if (!(await confirmDialog({ title: 'Đăng xuất khỏi mọi thiết bị?', text: 'Bạn sẽ phải đăng nhập lại ở tất cả thiết bị, kể cả thiết bị này.', ok: 'Đăng xuất tất cả', danger: true }))) return;
+          if (!(await confirmDialog({ title: 'Sign out everywhere?', text: 'You will need to sign in again on every device, including this one.', ok: 'Sign out all', danger: true }))) return;
           await api('POST', '/api/auth/logout-all', {}); me = null; go('/login', true);
-        } }, icon('logout'), 'Đăng xuất mọi nơi')));
+        } }, icon('logout'), 'Sign out everywhere')));
 
-    const delPw = h('input', { type: 'password', autocomplete: 'current-password', 'aria-label': 'Mật khẩu để xác nhận' });
+    const delPw = h('input', { type: 'password', autocomplete: 'current-password', 'aria-label': 'Password to confirm' });
     const danger = h('section', { class: 'card danger-zone' },
-      h('div', { class: 'card-head' }, h('h2', null, 'Xoá tài khoản')),
-      h('div', { class: 'card-body' }, h('p', { class: 'muted', style: 'margin-bottom:12px' }, 'Xoá vĩnh viễn tài khoản cùng mọi project, deployment, KV và log.'), me.hasPassword ? h('div', { class: 'field' }, h('label', null, 'Nhập mật khẩu để xác nhận'), delPw) : null),
+      h('div', { class: 'card-head' }, h('h2', null, 'Delete account')),
+      h('div', { class: 'card-body' }, h('p', { class: 'muted', style: 'margin-bottom:12px' }, 'Permanently deletes your account with all projects, deployments, KV data and logs.'), me.hasPassword ? h('div', { class: 'field' }, h('label', null, 'Enter your password to confirm'), delPw) : null),
       h('div', { class: 'card-foot' }, h('span'), h('button', { class: 'btn danger solid', type: 'button', onclick: async () => {
-        if (!(await confirmDialog({ title: 'Xoá tài khoản vĩnh viễn?', text: 'Không thể hoàn tác.', typeToConfirm: 'xoa tai khoan', ok: 'Xoá tài khoản', danger: true }))) return;
-        try { await api('DELETE', '/api/auth/me', { password: delPw.value }); me = null; toast('Đã xoá tài khoản.'); location.href = '/'; } catch (e) { toast(e.message, 'error'); }
-      } }, 'Xoá tài khoản…')));
+        if (!(await confirmDialog({ title: 'Delete your account?', text: 'This cannot be undone.', typeToConfirm: 'delete my account', ok: 'Delete account', danger: true }))) return;
+        try { await api('DELETE', '/api/auth/me', { password: delPw.value }); me = null; toast('Account deleted.'); location.href = '/'; } catch (e) { toast(e.message, 'error'); }
+      } }, 'Delete account…')));
 
     return shell(h('div', { class: 'page', style: 'max-width:760px' },
-      h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Tài khoản'), h('p', { class: 'muted', text: me.email || '@' + me.github }))),
+      h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Account'), h('p', { class: 'muted', text: me.email || '@' + me.github }))),
       h('div', { class: 'stack' }, msg, profile, gh, pwForm, sess, danger)), 'account');
   }, { auth: true });
 
-  // ---------- Quản trị ----------
+  // ---------- Admin ----------
   route('/dashboard/admin', async () => {
-    if (!me.admin) throw new Error('Chỉ dành cho quản trị viên.');
+    if (!me.admin) throw new Error('Admins only.');
     const r = await api('GET', '/api/admin/overview');
     const stat = (label, v) => h('div', { class: 'card card-body' }, h('div', { class: 'muted small', text: label }), h('div', { style: 'font-size:1.5rem;font-weight:700', text: String(v) }));
     const projRows = r.projects.map((p) => {
-      const btn = h('button', { class: 'btn sm ' + (p.disabled ? '' : 'danger'), type: 'button' }, p.disabled ? 'Mở khoá' : 'Khoá');
+      const btn = h('button', { class: 'btn sm ' + (p.disabled ? '' : 'danger'), type: 'button' }, p.disabled ? 'Unsuspend' : 'Suspend');
       btn.addEventListener('click', async () => {
         let reason = '';
-        if (!p.disabled) { reason = window.prompt('Lý do khoá (hiển thị cho chủ project):', 'Vi phạm điều khoản') ; if (reason === null) return; }
+        if (!p.disabled) { reason = window.prompt('Reason (shown to the project owner):', 'Terms of Service violation') ; if (reason === null) return; }
         await api('POST', '/api/admin/projects/' + p.slug + '/disable', { disabled: !p.disabled, reason }); render();
       });
-      return h('tr', null, h('td', null, h('a', { href: p.url, target: '_blank', rel: 'noopener', text: p.slug })), h('td', { text: p.owner || '' }), h('td', { text: p.repo || 'upload' }), h('td', null, p.disabled ? h('span', { class: 'badge error', text: 'Khoá' }) : p.latest ? stateBadge(p.latest.state) : '—'), h('td', null, btn));
+      return h('tr', null, h('td', null, h('a', { href: p.url, target: '_blank', rel: 'noopener', text: p.slug })), h('td', { text: p.owner || '' }), h('td', { text: p.repo || 'upload' }), h('td', null, p.disabled ? h('span', { class: 'badge error', text: 'Suspended' }) : p.latest ? stateBadge(p.latest.state) : '—'), h('td', null, btn));
     });
     const userRows = r.users.map((u) => {
-      const btn = u.id === me.id ? null : h('button', { class: 'btn sm ' + (u.disabled ? '' : 'danger'), type: 'button' }, u.disabled ? 'Mở khoá' : 'Khoá');
+      const btn = u.id === me.id ? null : h('button', { class: 'btn sm ' + (u.disabled ? '' : 'danger'), type: 'button' }, u.disabled ? 'Unsuspend' : 'Suspend');
       if (btn) btn.addEventListener('click', async () => { await api('POST', '/api/admin/users/' + u.id + '/disable', { disabled: !u.disabled }); render(); });
-      // Quyền build: admin luôn có; khi build chạy trong sandbox (hoặc BUILD_FOR=all) thì ai cũng có.
+      // Build permission: admins always; everyone when builds run in the sandbox (or BUILD_FOR=all).
       const buildToggle = u.admin || r.buildEveryone || r.buildFor === 'off'
-        ? h('span', { class: 'muted small', text: u.canBuild ? 'Có' : 'Không' })
-        : h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: u.canBuild, onchange: async (e) => { await api('POST', '/api/admin/users/' + u.id + '/build', { canBuild: e.target.checked }); toast(e.target.checked ? 'Đã cho phép build.' : 'Đã tắt build.'); } }), 'Cho build');
-      return h('tr', null, h('td', { text: u.email || '@' + u.github_login }), h('td', { text: String(u.projects) }), h('td', { text: new Date(u.created_at).toLocaleDateString('vi-VN') }), h('td', null, buildToggle), h('td', null, u.disabled ? h('span', { class: 'badge error', text: 'Khoá' }) : h('span', { class: 'badge ready', text: 'Hoạt động' })), h('td', null, btn));
+        ? h('span', { class: 'muted small', text: u.canBuild ? 'Yes' : 'No' })
+        : h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: u.canBuild, onchange: async (e) => { await api('POST', '/api/admin/users/' + u.id + '/build', { canBuild: e.target.checked }); toast(e.target.checked ? 'Builds enabled.' : 'Builds disabled.'); } }), 'Allow builds');
+      return h('tr', null, h('td', { text: u.email || '@' + u.github_login }), h('td', { text: String(u.projects) }), h('td', { text: new Date(u.created_at).toLocaleDateString('en-US') }), h('td', null, buildToggle), h('td', null, u.disabled ? h('span', { class: 'badge error', text: 'Suspended' }) : h('span', { class: 'badge ready', text: 'Active' })), h('td', null, btn));
     });
-    // ---- Domain gốc ----
+    // ---- Base domains ----
     const domRows = r.domains.map((d) => {
-      const del = d.isDefault ? h('span', { class: 'muted small', text: 'Mặc định' }) : h('button', { class: 'btn sm danger', type: 'button' }, 'Xoá');
+      const del = d.isDefault ? h('span', { class: 'muted small', text: 'Default' }) : h('button', { class: 'btn sm danger', type: 'button' }, 'Delete');
       if (!d.isDefault) del.addEventListener('click', async () => {
-        if (!(await confirmDialog({ title: 'Xoá domain ' + d.name + '?', text: d.projects + ' project đang dùng domain này sẽ chuyển về domain mặc định.', ok: 'Xoá', danger: true }))) return;
-        await api('DELETE', '/api/admin/domains/' + encodeURIComponent(d.name)); toast('Đã xoá.'); render();
+        if (!(await confirmDialog({ title: 'Delete ' + d.name + '?', text: d.projects + ' project(s) using this domain will move to the default domain.', ok: 'Delete', danger: true }))) return;
+        await api('DELETE', '/api/admin/domains/' + encodeURIComponent(d.name)); toast('Deleted.'); render();
       });
       return h('tr', null, h('td', null, h('code', { text: '*.' + d.name })), h('td', { text: String(d.projects) }), h('td', null, del));
     });
-    const newDom = h('input', { type: 'text', placeholder: 'vd onlinehost.cc.cd', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Domain mới' });
-    const addDom = h('button', { class: 'btn', type: 'submit' }, icon('plus'), 'Thêm domain');
+    const newDom = h('input', { type: 'text', placeholder: 'e.g. example.com', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'New domain' });
+    const addDom = h('button', { class: 'btn', type: 'submit' }, icon('plus'), 'Add domain');
     const domForm = h('form', { class: 'row', novalidate: true, style: 'flex-wrap:nowrap' }, newDom, addDom);
     domForm.addEventListener('submit', async (e) => {
       e.preventDefault(); busy(addDom, true);
-      try { await api('POST', '/api/admin/domains', { domain: newDom.value }); toast('Đã thêm domain.'); render(); }
+      try { await api('POST', '/api/admin/domains', { domain: newDom.value }); toast('Domain added.'); render(); }
       catch (err) { toast(err.message, 'error'); } finally { busy(addDom, false); }
     });
-    const domCard = h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Domain cho project')),
+    const domCard = h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Project domains')),
       h('div', { class: 'card-body stack', style: 'gap:16px' },
-        h('p', { class: 'muted small' }, 'Người dùng chọn một trong các domain này khi tạo hoặc sửa project. Mỗi domain cần bản ghi DNS * và @ trỏ về server (proxy Cloudflare + Origin Rule đổi port như domain hiện có).'),
+        h('p', { class: 'muted small' }, 'Users pick one of these domains when creating or editing a project. Each domain needs * and @ DNS records pointing to the server (same proxy and port setup as the existing domain).'),
         domForm),
-      h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Domain', 'Project', ''].map((x) => h('th', { text: x })))), h('tbody', null, domRows))));
+      h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Domain', 'Projects', ''].map((x) => h('th', { text: x })))), h('tbody', null, domRows))));
     return shell(h('div', { class: 'page' },
-      h('div', { class: 'page-head' }, h('h1', null, 'Quản trị')),
-      h('div', { class: 'meta-grid', style: 'margin-bottom:24px' }, stat('Người dùng', r.stats.users), stat('Project', r.stats.projects), stat('Dung lượng deploy', bytes(r.stats.storage)), stat('Lượt gọi function 24h', r.stats.invocations24h)),
+      h('div', { class: 'page-head' }, h('h1', null, 'Admin')),
+      h('div', { class: 'meta-grid', style: 'margin-bottom:24px' }, stat('Users', r.stats.users), stat('Projects', r.stats.projects), stat('Deployment storage', bytes(r.stats.storage)), stat('Function calls (24h)', r.stats.invocations24h)),
       h('div', { class: 'stack' },
-        h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Project')), h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Tên', 'Chủ', 'Nguồn', 'Trạng thái', ''].map((x) => h('th', { text: x })))), h('tbody', null, projRows)))),
+        h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Projects')), h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Name', 'Owner', 'Source', 'Status', ''].map((x) => h('th', { text: x })))), h('tbody', null, projRows)))),
         domCard,
-        h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Người dùng'), h('span', { class: 'muted small', text: r.sandbox && r.sandbox.ready ? 'Build chạy trong sandbox, ai cũng build được' : 'Sandbox build: ' + (r.sandbox ? r.sandbox.reason : '?') })), h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Tài khoản', 'Project', 'Tham gia', 'Build', 'Trạng thái', ''].map((x) => h('th', { text: x })))), h('tbody', null, userRows)))))), 'admin');
+        h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Users'), h('span', { class: 'muted small', text: r.sandbox && r.sandbox.ready ? 'Builds run in the sandbox; everyone can build' : 'Build sandbox: ' + (r.sandbox ? r.sandbox.reason : '?') })), h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Account', 'Projects', 'Joined', 'Build', 'Status', ''].map((x) => h('th', { text: x })))), h('tbody', null, userRows)))))), 'admin');
   }, { auth: true });
 
-  // ---------- Khởi động ----------
+  // ---------- Boot ----------
   api('GET', '/api/auth/me', undefined, { allow401: true }).then((r) => {
     me = r.user;
     meta = r;

@@ -1,7 +1,7 @@
 'use strict';
-// Chạy serverless function của người dùng trong sandbox QuickJS (WebAssembly).
-// Code người dùng KHÔNG chạy trong Node: không có fs, process thật, require('child_process')…
-// Mỗi lần gọi là một runtime mới, có giới hạn bộ nhớ, stack và thời gian.
+// Runs user serverless functions in a QuickJS (WebAssembly) sandbox.
+// User code does NOT run in Node: no fs, no real process, no require('child_process')…
+// Every call gets a fresh runtime with memory, stack and time limits.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -15,14 +15,14 @@ function qjs() {
   if (!modulePromise) modulePromise = newQuickJSWASMModule();
   return modulePromise;
 }
-// Nếu một runtime rò rỉ handle khi dispose, nạp lại module WASM mới cho lần sau.
+// If a runtime leaks handles on dispose, load a fresh WASM module for the next call.
 function resetModule() { modulePromise = null; }
 
 const isESM = (src, file) => file.endsWith('.mjs') || (!file.endsWith('.cjs') && /(^|\n)\s*(import\s*[\w{*'"]|export\s+(default|async|function|const|let|var|class|\{|\*))/.test(src));
 
 /**
- * Kiểm tra cú pháp + import lúc deploy (file đã được ghi ra thư mục root).
- * Trả về thông báo lỗi hoặc null.
+ * Syntax + import check at deploy time (files are already written to root).
+ * Returns an error message or null.
  */
 async function checkSyntax(root, file) {
   const Q = await qjs();
@@ -38,7 +38,7 @@ async function checkSyntax(root, file) {
     if (r.error) {
       const e = vm.dump(r.error);
       r.error.dispose();
-      // quickjs-emscripten báo "error" rỗng (undefined) cho module biên dịch thành công.
+      // quickjs-emscripten reports an empty (undefined) "error" for modules that compile fine.
       if (e === undefined || e === null) return null;
       return (e && (e.message || String(e))) + (e && e.stack ? ' ' + String(e.stack).split('\n')[0].trim() : '');
     }
@@ -49,7 +49,7 @@ async function checkSyntax(root, file) {
   }
 }
 
-/** Đường dẫn tương đối an toàn bên trong thư mục deployment, hoặc null. */
+/** A safe relative path inside the deployment folder, or null. */
 function resolveInside(root, fromFile, spec) {
   if (!spec.startsWith('./') && !spec.startsWith('../') && !spec.startsWith('/')) return null;
   const baseDir = spec.startsWith('/') ? '' : path.posix.dirname(fromFile);
@@ -62,7 +62,7 @@ function resolveInside(root, fromFile, spec) {
     try {
       const st = fs.lstatSync(abs);
       if (st.isFile() && st.size <= 2 * 1024 * 1024) return c;
-    } catch { /* thử tiếp */ }
+    } catch { /* try next */ }
   }
   return null;
 }
@@ -72,17 +72,17 @@ function setLoader(rt, root) {
     (name) => { try {
       if (name === 'hostify' || name === '@hostify/kv') return HOSTIFY_MODULE;
       const abs = path.join(root, name);
-      if (!abs.startsWith(root + path.sep)) return { error: new Error('Không được import ngoài project: ' + name) };
+      if (!abs.startsWith(root + path.sep)) return { error: new Error('Imports outside the project are not allowed: ' + name) };
       const src = fs.readFileSync(abs, 'utf8');
       if (name.endsWith('.json')) return `export default ${JSON.stringify(JSON.parse(src))};`;
       if (isESM(src, name)) return src;
-      // File CommonJS được import từ ESM.
+      // CommonJS file imported from ESM.
       return `const m = globalThis.__makeRequire('')('/${name}'); export default m;`;
     } catch (e) { return { error: e }; } },
     (base, spec) => {
       if (spec === 'hostify' || spec === '@hostify/kv') return spec;
       const r = resolveInside(root, base.replace(/^\/+/, ''), spec);
-      if (!r) return { error: new Error(spec.startsWith('.') || spec.startsWith('/') ? `Không tìm thấy module "${spec}"` : `Không hỗ trợ package "${spec}" (chỉ import được file trong project và "hostify").`) };
+      if (!r) return { error: new Error(spec.startsWith('.') || spec.startsWith('/') ? `Module "${spec}" not found` : `Package "${spec}" is not supported (only project files and "hostify" can be imported).`) };
       return r;
     },
   );
@@ -91,11 +91,11 @@ function setLoader(rt, root) {
 const HOSTIFY_MODULE = `const H = globalThis.Hostify; export const kv = H.kv; export const env = H.env; export default H;`;
 
 /**
- * @param o.root        thư mục deployment trên đĩa
- * @param o.file        file function, ví dụ "api/hello.js"
+ * @param o.root        deployment folder on disk
+ * @param o.file        function file, e.g. "api/hello.js"
  * @param o.request     {method, url, headers:[[k,v]], body:string|null, bin:boolean}
- * @param o.params      tham số route động
- * @param o.env         biến môi trường (object)
+ * @param o.params      dynamic route params
+ * @param o.env         environment variables (object)
  * @param o.timeoutMs
  * @param o.projectId
  * @returns {Promise<{status, headers, body:Buffer|null, logs:string[], error?:string}>}
@@ -110,7 +110,7 @@ async function invoke(o) {
     if (logBytes > 64 * 1024) return;
     const line = (level === 'log' || level === 'info' ? '' : level.toUpperCase() + ' ') + String(msg).slice(0, 8000);
     logBytes += line.length;
-    logs.push(logBytes > 64 * 1024 ? '… (log bị cắt bớt)' : line);
+    logs.push(logBytes > 64 * 1024 ? '… (log truncated)' : line);
   };
 
   const rt = Q.newRuntime();
@@ -129,7 +129,7 @@ async function invoke(o) {
     if (r.error) {
       const e = vm.dump(r.error);
       r.error.dispose();
-      pushLog('error', 'Lỗi không bắt được: ' + (e && e.message ? e.message : String(e)));
+      pushLog('error', 'Uncaught error: ' + (e && e.message ? e.message : String(e)));
     }
   }
 
@@ -166,7 +166,7 @@ async function invoke(o) {
 
     vm.unwrapResult(vm.evalCode(PRELUDE, 'hostify:prelude')).dispose();
 
-    // Nạp file function.
+    // Load the function file.
     const src = fs.readFileSync(path.join(o.root, o.file), 'utf8');
     if (isESM(src, o.file)) {
       const r = vm.evalCode(`import * as m from '/${o.file}'; globalThis.__entry = m;`, 'hostify:entry', { type: 'module' });
@@ -181,9 +181,9 @@ async function invoke(o) {
     const hasEntry = vm.getProp(vm.global, '__entry');
     const entryOk = vm.typeof(hasEntry) === 'object';
     hasEntry.dispose();
-    if (!entryOk) throw new Error('Không nạp được module (có thể do lỗi top-level await hoặc import).');
+    if (!entryOk) throw new Error('Could not load the module (possibly a top-level await or import error).');
 
-    // Gọi handler.
+    // Call the handler.
     const dispatch = vm.getProp(vm.global, '__dispatch');
     const inputH = vm.newString(JSON.stringify({ ...o.request, params: o.params || {} }));
     const parseInput = vm.unwrapResult(vm.evalCode('(s) => JSON.parse(s)'));
@@ -201,8 +201,8 @@ async function invoke(o) {
     const outcome = await Promise.race([native, timeout]);
     clearTimeout(timer);
     if (outcome === 'timeout') {
-      native.then((r) => { try { (r.value || r.error).dispose(); } catch { /* vm đã đóng */ } });
-      throw Object.assign(new Error(`Function chạy quá ${Math.round(o.timeoutMs / 1000)} giây và đã bị dừng.`), { code: 'TIMEOUT' });
+      native.then((r) => { try { (r.value || r.error).dispose(); } catch { /* vm already closed */ } });
+      throw Object.assign(new Error(`Function exceeded ${Math.round(o.timeoutMs / 1000)} s and was stopped.`), { code: 'TIMEOUT' });
     }
     if (outcome.error) throw dumpErr(vm, outcome.error);
     const json = vm.getString(outcome.value);
@@ -212,18 +212,18 @@ async function invoke(o) {
     return { status: out.status, headers: out.headers, body, logs, duration: Date.now() - started };
   } catch (e) {
     const timedOut = e.code === 'TIMEOUT' || /interrupted/.test(e.message || '');
-    const msg = timedOut ? `Function chạy quá ${Math.round(o.timeoutMs / 1000)} giây và đã bị dừng.`
-      : /out of memory/i.test(e.message || '') ? `Function dùng quá ${config.fnMemoryMb} MB bộ nhớ.`
-        : (e.userError ? e.message : 'Lỗi: ' + (e.message || String(e)));
+    const msg = timedOut ? `Function exceeded ${Math.round(o.timeoutMs / 1000)} s and was stopped.`
+      : /out of memory/i.test(e.message || '') ? `Function exceeded ${config.fnMemoryMb} MB of memory.`
+        : (e.userError ? e.message : 'Error: ' + (e.message || String(e)));
     pushLog('error', msg + (e.userStack ? '\n' + e.userStack : ''));
     return { status: timedOut ? 504 : 500, headers: [], body: null, logs, error: msg, duration: Date.now() - started };
   } finally {
     alive = false;
     host.close();
-    for (const d of deferreds) { try { d.dispose(); } catch { /* bỏ qua */ } }
+    for (const d of deferreds) { try { d.dispose(); } catch { /* ignore */ } }
     try { vm.dispose(); rt.dispose(); } catch (err) {
       resetModule();
-      if (!/interrupted/.test(String(err))) console.warn('[functions] dispose lỗi, nạp lại QuickJS:', err.message);
+      if (!/interrupted/.test(String(err))) console.warn('[functions] dispose failed, reloading QuickJS:', err.message);
     }
   }
 }

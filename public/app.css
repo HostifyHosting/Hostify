@@ -1,10 +1,10 @@
 /*
   Hostify design system, theo baseline-ui (ibelick/skills):
-  - Đơn sắc, bảng màu zinc của Tailwind. Một màu nhấn mỗi màn hình: nút chính màu chữ (đen / trắng).
-  - Màu chỉ dùng cho trạng thái (xanh / vàng / đỏ), luôn đi kèm chữ.
-  - Không gradient, không glow, không blur, không tím. Bóng theo thang mặc định của Tailwind.
-  - Không đổi letter-spacing. Tiêu đề text-wrap: balance, đoạn văn: pretty, số liệu tabular-nums.
-  - Chuyển động chỉ để phản hồi, ≤ 200ms, ease-out.
+  - Monochrome, Tailwind zinc palette. One accent per screen: the primary button uses the text color (black / white).
+  - Color is only for status (green / amber / red) and always comes with text.
+  - No gradients, glow, blur or purple. Shadows follow Tailwind's default scale.
+  - Default letter-spacing. Headings use text-wrap: balance, paragraphs: pretty, numbers: tabular-nums.
+  - Motion is only for feedback, ≤ 200ms, ease-out.
 */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -16,7 +16,7 @@
   --card-fg: #09090b;
   --muted: #f4f4f5;       /* zinc-100 */
   --subtle: #fafafa;      /* zinc-50 */
-  --muted-fg: #52525b;    /* zinc-600, 7.7:1 trên trắng */
+  --muted-fg: #52525b;    /* zinc-600, 7.7:1 on white */
   --border: #e4e4e7;      /* zinc-200 */
   --border-strong: #d4d4d8;
   --primary: #18181b;     /* zinc-900 */
@@ -69,7 +69,7 @@
     --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / .5), 0 4px 6px -4px rgb(0 0 0 / .5);
   }
 }
-/* Trang marketing luôn tối (giống vercel.com). */
+/* Marketing pages are always dark. */
 :root.dark {
   color-scheme: dark;
   --bg: #09090b;
@@ -132,7 +132,7 @@ code { background: var(--muted); border-radius: 4px; padding: 1px 5px; overflow-
 
 /* ---------- Logo ---------- */
 .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 1rem; color: var(--fg); text-decoration: none; }
-/* Logo: tròn đen, chữ H trắng. Viền mảnh để vẫn thấy trên nền đen. */
+/* Logo: black circle, white H. A thin ring keeps it visible on black. */
 .brand svg { width: 24px; height: 24px; flex: none; border-radius: 50%; box-shadow: 0 0 0 1px var(--border-strong); }
 
 /* ---------- Buttons ---------- */
@@ -199,7 +199,7 @@ input[aria-invalid="true"] { border-color: var(--destructive); }
 .row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .spacer { flex: 1; }
 
-/* Trạng thái: chấm màu + chữ, không dùng màu đơn thuần. */
+/* Status: colored dot + text, never color alone. */
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; font-size: .75rem; font-weight: 500; border: 1px solid var(--border); color: var(--muted-fg); white-space: nowrap; }
 .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .badge.plain::before { display: none; }

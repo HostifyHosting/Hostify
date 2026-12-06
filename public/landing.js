@@ -1,4 +1,4 @@
-// Trang chủ: đổi nút theo trạng thái đăng nhập và hiện đúng domain project.
+// Home page: swap buttons based on sign-in state and show the real project domain.
 fetch('/api/auth/me', { credentials: 'same-origin' })
   .then((r) => r.json())
   .then((r) => {

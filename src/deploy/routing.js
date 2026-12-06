@@ -1,13 +1,13 @@
 'use strict';
-// Đọc hostify.json (tương thích một phần vercel.json) và dò route cho serverless function.
+// Read hostify.json (partly vercel.json-compatible) and discover serverless function routes.
 const { HttpError } = require('../validate');
 
 const str = (v, max = 500) => (typeof v === 'string' ? v.slice(0, max) : '');
 
-/** Biên dịch pattern kiểu "/blog/:slug", "/docs/:path*", "/(.*)" thành RegExp. */
+/** Compile patterns like "/blog/:slug", "/docs/:path*", "/(.*)" into a RegExp. */
 function compile(pattern) {
   const p = str(pattern);
-  if (!p.startsWith('/')) throw new HttpError(400, `Đường dẫn "${p}" trong cấu hình phải bắt đầu bằng "/".`);
+  if (!p.startsWith('/')) throw new HttpError(400, `Path "${p}" in the config must start with "/".`);
   let re = '';
   const names = [];
   for (let i = 0; i < p.length;) {
@@ -37,10 +37,10 @@ function normalizeConfig(raw) {
   const cfg = {};
   const out = str(raw.outputDirectory || raw.publicDirectory, 200).replace(/^\.?\/+|\/+$/g, '');
   if (out) {
-    if (out.split('/').some((s) => s === '..')) throw new HttpError(400, 'outputDirectory không hợp lệ.');
+    if (out.split('/').some((s) => s === '..')) throw new HttpError(400, 'Invalid outputDirectory.');
     cfg.outputDirectory = out;
   }
-  // Lệnh build/cài đặt (giống Vercel). Chuỗi rỗng hoặc false = bỏ qua bước đó.
+  // Build/install commands (like Vercel). Empty string or false skips that step.
   for (const k of ['buildCommand', 'installCommand']) {
     if (raw[k] === false || raw[k] === null || raw[k] === '') cfg[k] = '';
     else if (typeof raw[k] === 'string') cfg[k] = str(raw[k], 500).replace(/[\r\n]+/g, ' ').trim();
@@ -58,10 +58,10 @@ function normalizeConfig(raw) {
   cfg.rewrites = list(raw.rewrites).filter((r) => r && r.source && r.destination).map((r) => {
     compile(r.source);
     const dest = str(r.destination, 2000);
-    if (!dest.startsWith('/')) throw new HttpError(400, 'rewrites chỉ hỗ trợ đích nội bộ (bắt đầu bằng "/").');
+    if (!dest.startsWith('/')) throw new HttpError(400, 'rewrites only support internal destinations (starting with "/").');
     return { source: str(r.source), destination: dest };
   });
-  // Một rewrite "/(.*)" → "/index.html" kiểu Vercel nghĩa là SPA.
+  // A Vercel-style rewrite "/(.*)" → "/index.html" means SPA.
   cfg.headers = list(raw.headers).filter((h) => h && h.source && Array.isArray(h.headers)).map((h) => {
     compile(h.source);
     return {
@@ -78,7 +78,7 @@ function normalizeConfig(raw) {
   return cfg;
 }
 
-/** Từ danh sách file, dựng route cho mọi file trong api/ (bỏ file/thư mục bắt đầu bằng "_"). */
+/** Build routes for every file in api/ (skipping files/folders starting with "_"). */
 function discoverFunctions(paths) {
   const fns = [];
   for (const file of paths) {
@@ -98,7 +98,7 @@ function discoverFunctions(paths) {
     const route = '/' + segs.map((s) => s.replace(/^\[\.\.\.(.+)\]$/, ':$1*').replace(/^\[(.+)\]$/, ':$1')).join('/');
     fns.push({ file, route, pattern: '^' + re + '/?$', params, score: score * 100 + segs.length });
   }
-  // Route tĩnh ưu tiên hơn route động; trùng route thì giữ file đầu tiên.
+  // Static routes win over dynamic ones; on duplicates the first file wins.
   const seen = new Set();
   return fns.sort((a, b) => b.score - a.score).filter((f) => (seen.has(f.route) ? false : seen.add(f.route)));
 }

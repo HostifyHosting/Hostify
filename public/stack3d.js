@@ -1,10 +1,10 @@
 /*
-  Chồng 3 "layer deploy" 3D ở hero, dựng bằng CSS 3D (không WebGL, không thư viện).
-  - Mỗi mặt được đổ sáng theo pháp tuyến sau khi xoay (đèn ở trên, trái, phía trước),
-    nên khối đổi sáng tối thật khi quay.
-  - Lần đầu: các layer rơi xuống xếp chồng lần lượt, như một lần deploy.
-  - Chuột: nghiêng theo con trỏ. Cuộn: các layer tách ra và xoay thêm.
-  - prefers-reduced-motion: chỉ vẽ một khung tĩnh.
+  A stack of 3 "deploy layers" in the hero, built with CSS 3D (no WebGL, no libraries).
+  - Each face is lit from its rotated normal (light from top, left, front),
+    so the block really changes shade as it turns.
+  - On load: the layers drop in and stack one by one, like a deployment.
+  - Pointer: tilts toward the cursor. Scroll: layers separate and rotate further.
+  - prefers-reduced-motion: draws a single static frame.
 */
 (() => {
   'use strict';
@@ -15,7 +15,7 @@
 
   const LAYERS = 3;
   const LOGO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5v14H3zM16 3h5v14h-5zM8 10h8v4H8z"/></svg>';
-  // Pháp tuyến cục bộ của từng mặt (trục y hướng xuống như CSS).
+  // Local normal of each face (y axis points down, as in CSS).
   const FACES = {
     top: [0, -1, 0], bottom: [0, 1, 0], front: [0, 0, 1], back: [0, 0, -1], right: [1, 0, 0], left: [-1, 0, 0],
   };
@@ -26,7 +26,7 @@
   const rad = (d) => (d * Math.PI) / 180;
   const easeOutBack = (t) => { const c = 1.4; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; };
 
-  // ---------- Dựng DOM ----------
+  // ---------- Build the DOM ----------
   let dims = null;
   const slabs = [];
   const faces = [];
@@ -60,8 +60,8 @@
   }
   layout();
 
-  // ---------- Đổ sáng ----------
-  // Áp rotateX(ax) rotateY(ay) đúng thứ tự CSS (phải sang trái: Y trước, X sau).
+  // ---------- Shading ----------
+  // Apply rotateX(ax) rotateY(ay) in CSS order (right to left: Y first, then X).
   function shade(ax, ay) {
     const cx = Math.cos(rad(ax)), sx = Math.sin(rad(ax));
     const cy = Math.cos(rad(ay)), sy = Math.sin(rad(ay));
@@ -70,7 +70,7 @@
       const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
       const y2 = y * cx - z1 * sx, z2 = y * sx + z1 * cx;
       const d = Math.max(0, x1 * LIGHT[0] + y2 * LIGHT[1] + z2 * LIGHT[2]);
-      // Viền sáng mạnh hơn ở mặt hướng về người xem.
+      // Stronger rim light on faces turned toward the viewer.
       const rim = Math.max(0, z2);
       if (Math.abs(d - f.d) > 0.004) {
         f.d = d;
@@ -80,7 +80,7 @@
     }
   }
 
-  // ---------- Trạng thái ----------
+  // ---------- State ----------
   const BASE = { ax: -26, ay: 42 };
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
   let scrollP = 0;
@@ -116,7 +116,7 @@
     return;
   }
 
-  // Chỉ chạy khi hero đang hiện trên màn hình và tab đang mở.
+  // Only animate while the hero is on screen and the tab is visible.
   let raf = 0;
   let visible = true;
   const loop = (now) => { frame(now); raf = visible && !document.hidden ? requestAnimationFrame(loop) : 0; };

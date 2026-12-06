@@ -1,13 +1,13 @@
 /*
-  Chuyển động kiểu editorial cho trang chủ (lenis + GSAP ScrollTrigger/Flip + SplitType).
-  Không đổi màu, font, kích thước hay cấu trúc HTML: chỉ đọc các thuộc tính data-* và
-  chỉ animate transform, opacity, clip-path.
+  Editorial-style motion for the home page (lenis + GSAP ScrollTrigger/Flip + SplitType).
+  Never changes colors, fonts, sizes or HTML structure: it only reads data-* attributes and
+  only animates transform, opacity and clip-path.
 
-    [data-reveal] [data-delay="0.2"]   tách dòng, mỗi dòng trượt lên trong một lớp mask
-    [data-clip="left|right|up"]        mở khung bằng clip-path
-    [data-parallax="-30"]              dịch trục Y theo tiến trình cuộn (px)
-    [data-magnetic]                    hút nhẹ theo con trỏ chuột
-    [data-tilt="8"]                    nghiêng 3D theo con trỏ (độ), kèm vệt sáng
+    [data-reveal] [data-delay="0.2"]   split into lines, each line slides up inside a mask
+    [data-clip="left|right|up"]        reveal the frame with clip-path
+    [data-parallax="-30"]              shift on the Y axis with scroll progress (px)
+    [data-magnetic]                    pull gently toward the pointer
+    [data-tilt="8"]                    3D tilt toward the pointer (degrees), with a glare
 */
 (() => {
   'use strict';
@@ -19,7 +19,7 @@
   const { gsap, ScrollTrigger, Flip, Lenis, SplitType } = window;
   gsap.registerPlugin(ScrollTrigger, Flip);
 
-  // ---------- Smooth scroll, đồng bộ với ScrollTrigger ----------
+  // ---------- Smooth scroll, synced with ScrollTrigger ----------
   const lenis = new Lenis({ autoRaf: false, anchors: true });
   lenis.on('scroll', ScrollTrigger.update);
   const tick = (time) => lenis.raf(time * 1000);
@@ -30,10 +30,10 @@
   const observers = [];
 
   // ---------- [data-reveal] ----------
-  // Bọc mỗi dòng trong mask overflow:hidden. Đệm 0.1em trên/dưới (bù bằng margin âm)
-  // để dấu tiếng Việt không bị cắt mà layout không đổi.
-  // SplitType coi thẻ lồng bên trong (span.muted, span.mono) là một khối nên làm đổi chỗ xuống dòng.
-  // Với phần tử như vậy, giữ nguyên dòng chữ gốc và trượt cả khối trong một mask.
+  // Wrap each line in an overflow:hidden mask. Pad 0.1em above/below (offset by a negative margin)
+  // so diacritics are not clipped and the layout stays the same.
+  // SplitType treats nested tags (span.muted, span.mono) as one block, which changes line breaks.
+  // For such elements, keep the original lines and slide the whole block inside one mask.
   function splitBlock(el) {
     const mask = document.createElement('div');
     mask.className = 'line-mask';
@@ -79,7 +79,7 @@
     });
     build();
 
-    // Đổi độ rộng thì tách dòng lại cho đúng.
+    // Re-split lines when the width changes.
     let timer;
     const ro = new ResizeObserver(() => {
       const w = el.offsetWidth;
@@ -162,7 +162,7 @@
   }
 
   // ---------- [data-tilt] ----------
-  // Nghiêng 3D theo con trỏ, kèm vệt sáng theo vị trí chuột.
+  // 3D tilt toward the pointer, with a glare that follows the mouse.
   function tilt(el) {
     if (!finePointer) return;
     const max = parseFloat(el.dataset.tilt) || 8;
@@ -191,7 +191,7 @@
     });
   }
 
-  // Chờ font tải xong rồi mới tách dòng, để số dòng đúng với chữ thật.
+  // Wait for fonts before splitting so line counts match the real text.
   const start = () => {
     ctx.add(() => {
       document.querySelectorAll('[data-reveal]').forEach(reveal);
@@ -205,7 +205,7 @@
   };
   (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(start, start);
 
-  // Dọn dẹp khi rời trang (bfcache, điều hướng).
+  // Clean up when leaving the page (bfcache, navigation).
   window.addEventListener('pagehide', (e) => {
     if (e.persisted) return;
     observers.forEach((o) => o.disconnect());
