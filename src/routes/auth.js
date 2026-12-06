@@ -140,15 +140,34 @@ oauth.get('/github/callback', ah(async (req, res) => {
   if (!expected || state.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(expected))) {
     return res.redirect('/login?error=github_state');
   }
-  const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
-    method: 'POST',
-    headers: { accept: 'application/json', 'content-type': 'application/json' },
-    body: JSON.stringify({ client_id: config.githubClientId, client_secret: config.githubClientSecret, code: String(req.query.code || ''), redirect_uri: origin(req) + '/auth/github/callback' }),
-  }).then((r) => r.json());
-  if (!tokenRes.access_token) return res.redirect('/login?error=github_denied');
-  const gh = (p) => fetch('https://api.github.com' + p, { headers: { authorization: `Bearer ${tokenRes.access_token}`, accept: 'application/vnd.github+json', 'user-agent': 'hostify' } }).then((r) => r.json());
-  const profile = await gh('/user');
-  if (!profile || !profile.id) return res.redirect('/login?error=github_denied');
+  // Người dùng bấm Cancel trên GitHub.
+  if (req.query.error) {
+    console.warn('[oauth] GitHub trả lỗi:', req.query.error, req.query.error_description || '');
+    return res.redirect('/login?error=' + (req.query.error === 'access_denied' ? 'github_cancel' : 'github_denied'));
+  }
+  let tokenRes;
+  try {
+    tokenRes = await fetch('https://github.com/login/oauth/access_token', {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json', 'user-agent': 'hostify' },
+      body: JSON.stringify({ client_id: config.githubClientId, client_secret: config.githubClientSecret, code: String(req.query.code || ''), redirect_uri: origin(req) + '/auth/github/callback' }),
+      signal: AbortSignal.timeout(15000),
+    }).then((r) => r.json());
+  } catch (e) {
+    console.warn('[oauth] Không gọi được github.com:', e.message);
+    return res.redirect('/login?error=github_network');
+  }
+  if (!tokenRes.access_token) {
+    console.warn('[oauth] Đổi code lấy token thất bại:', tokenRes.error, tokenRes.error_description || '');
+    const map = { incorrect_client_credentials: 'github_secret', redirect_uri_mismatch: 'github_redirect', bad_verification_code: 'github_code' };
+    return res.redirect('/login?error=' + (map[tokenRes.error] || 'github_denied'));
+  }
+  const gh = (p) => fetch('https://api.github.com' + p, { headers: { authorization: `Bearer ${tokenRes.access_token}`, accept: 'application/vnd.github+json', 'user-agent': 'hostify' }, signal: AbortSignal.timeout(15000) }).then((r) => r.json());
+  const profile = await gh('/user').catch((e) => ({ message: e.message }));
+  if (!profile || !profile.id) {
+    console.warn('[oauth] Không đọc được hồ sơ GitHub:', profile && profile.message);
+    return res.redirect('/login?error=github_profile');
+  }
   const token = encrypt(tokenRes.access_token);
 
   // Đang đăng nhập → liên kết GitHub vào tài khoản hiện tại.
