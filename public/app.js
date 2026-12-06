@@ -206,7 +206,6 @@
         h('a', { href: '/dashboard', role: 'menuitem' }, icon('folder'), 'Project'),
         h('a', { href: '/dashboard/account', role: 'menuitem' }, icon('user'), 'Tài khoản'),
         me.admin ? h('a', { href: '/dashboard/admin', role: 'menuitem' }, icon('shield'), 'Quản trị') : null,
-        h('a', { href: '/play', role: 'menuitem' }, icon('play'), 'Playground 20 phút'),
         h('hr'),
         h('button', { role: 'menuitem', type: 'button', onclick: logout }, icon('logout'), 'Đăng xuất'),
       ]);
@@ -224,7 +223,7 @@
           navLink('/dashboard/account', 'Tài khoản', 'account'),
           me && me.admin ? navLink('/dashboard/admin', 'Quản trị', 'admin') : null),
         h('div', { class: 'spacer' }),
-        h('a', { class: 'btn sm ghost hide-sm', href: '/play' }, 'Playground'),
+        h('a', { class: 'btn sm ghost hide-sm', href: '/#docs' }, 'Hướng dẫn'),
         h('div', { class: 'menu' }, btn, pop),
       )),
       h('main', { id: 'main' }, content));

@@ -11,12 +11,10 @@ Nền tảng host web kiểu Vercel, chạy trên một server Node duy nhất (
   - Hỗ trợ `fetch` có chặn SSRF, biến môi trường, `console` (log xem được trong dashboard).
 - **KV**: lưu dữ liệu trong SQLite trên máy, có TTL, tăng số đếm và liệt kê theo tiền tố; xem và sửa được trong dashboard.
 - **Quản trị**: khoá project hoặc người dùng vi phạm.
-- **Playground**: tại `/play`, như phiên bản cũ. Viết HTML/CSS/JS là có link ngay, link sống 20 phút, không cần đăng nhập.
 
 Toàn bộ dữ liệu nằm trong thư mục `data/`:
 - `hostify.db` (SQLite)
 - `deployments/` (file đã deploy)
-- `sites/` (playground)
 - `secret.key` (khoá mã hoá)
 
 Không cần database ngoài. Chỉ có 2 dependency là `express` và `quickjs-emscripten`.
@@ -49,7 +47,6 @@ SERVER_PORT=3100 PROJECTS_PORT=3100 ADMIN_EMAILS=ban@example.com npm start
 
 ```env
 PUBLIC_ORIGIN=https://hostify.cc.cd
-SITE_ORIGIN=https://hostify.ccwu.cc
 PROJECTS_DOMAIN=hostify.ccwu.cc
 TRUST_PROXY=cloudflare
 ADMIN_EMAILS=email-cua-ban@example.com
@@ -58,10 +55,12 @@ FN_BLOCK_IPS=130.61.235.135
 
 ### Bật đăng nhập / deploy repo private bằng GitHub (tuỳ chọn)
 
-1. Vào GitHub → **Settings → Developer settings → OAuth Apps → New OAuth App**.
+1. Vào GitHub → **Settings → Developer settings → OAuth Apps → New OAuth App**. Phải là **OAuth App**, không phải GitHub App.
    - Homepage URL: `https://hostify.cc.cd`
    - Authorization callback URL: `https://hostify.cc.cd/auth/github/callback`
-2. Thêm vào `.env` hai dòng `GITHUB_CLIENT_ID=...` và `GITHUB_CLIENT_SECRET=...`, rồi restart.
+2. Bấm **Generate a new client secret** và copy ngay (GitHub chỉ hiện một lần; secret là 40 ký tự hex).
+3. Thêm vào `.env` hai dòng `GITHUB_CLIENT_ID=...` và `GITHUB_CLIENT_SECRET=...`, rồi restart.
+   Lúc khởi động, console in dòng `[oauth] …` cho biết cấu hình có đúng định dạng không.
 
 Người dùng đã liên kết GitHub sẽ được:
 - chọn repo private,
@@ -76,7 +75,6 @@ Nếu không bật OAuth, repo công khai vẫn deploy được. Webhook thì ng
 | `PUBLIC_ORIGIN` | *(theo request)* | URL trang chính, ví dụ `https://hostify.cc.cd` |
 | `PROJECTS_DOMAIN` | `localhost` | Domain gốc cho project: `<tên>.PROJECTS_DOMAIN` |
 | `PROJECTS_SCHEME` / `PROJECTS_PORT` | `https` khi có domain / *(trống)* | Dùng để tạo link project |
-| `SITE_ORIGIN` | *(trống)* | Domain cho trang playground `/s/:id` |
 | `TRUST_PROXY` | *(trống)* | `cloudflare` hoặc `1` (nginx). Chỉ bật khi app thật sự chạy sau proxy |
 | `ADMIN_EMAILS` | *(trống)* | Danh sách email admin, cách nhau bằng dấu phẩy |
 | `ALLOW_SIGNUP` | `1` | Đặt `0` để đóng đăng ký |
@@ -93,7 +91,6 @@ Nếu không bật OAuth, repo công khai vẫn deploy được. Webhook thì ng
 | `FN_FETCH_LIMIT` | `20` | Số lần `fetch` mỗi lượt gọi |
 | `FN_BLOCK_IPS` | *(trống)* | Chặn thêm IP cho `fetch` (nên đặt IP public của node) |
 | `KV_QUOTA_MB` | `10` | Dung lượng KV mỗi project |
-| `TTL_MINUTES`, `MAX_KB`, … | | Cấu hình playground (như trước) |
 
 ## Viết serverless function
 
@@ -166,24 +163,6 @@ Trong sandbox **không có** `fs`, `child_process` và package npm.
 - Giới hạn số lần đăng nhập, đăng ký và deploy.
 - Webhook GitHub được xác thực bằng chữ ký HMAC-SHA256.
 - Token GitHub và biến môi trường được mã hoá AES-256-GCM khi lưu.
-
-## Playground 20 phút
-
-Tại `/play`, giữ nguyên các lớp chống lạm dụng của phiên bản cũ:
-- CSP sandbox, chặn form và `fetch`;
-- banner kèm nút báo cáo;
-- giới hạn theo IP;
-- `noindex`.
-
-Xem [API playground](#api-playground) bên dưới.
-
-### API playground
-
-| Method | Đường dẫn | Ghi chú |
-|---|---|---|
-| `POST` | `/api/sites` | body `{html, css, js}` → `{id, url, editToken, expiresAt}` |
-| `GET` / `PUT` / `DELETE` | `/api/sites/:id` | cần header `X-Edit-Token` |
-| `POST` | `/api/report/:id` | báo cáo trang |
 
 ## Giao diện
 

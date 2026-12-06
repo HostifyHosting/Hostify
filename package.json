@@ -1,7 +1,7 @@
 {
   "name": "hostify",
   "version": "1.0.0",
-  "description": "Hostify: host web tĩnh + serverless function từ GitHub, kèm playground 20 phút",
+  "description": "Hostify: host web tĩnh + serverless function từ GitHub",
   "main": "index.js",
   "private": true,
   "engines": {

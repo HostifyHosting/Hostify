@@ -1,18 +1,28 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const config = require('./src/config');
-const store = require('./src/store');
 const auth = require('./src/auth');
 const { jsonErrors } = require('./src/http');
-const playgroundApi = require('./src/routes/api');
-const { router: siteRouter } = require('./src/routes/site');
 const { router: authApi, oauth } = require('./src/routes/auth');
 const { router: projectsApi, admin: adminApi, hooks } = require('./src/routes/projects');
 const { hosting } = require('./src/hosting');
 
-store.load();
-setInterval(() => store.sweep(), 30 * 1000).unref();
+// Dọn dữ liệu của playground 20 phút cũ (đã bỏ).
+fs.rmSync(path.join(config.dataRoot, 'sites'), { recursive: true, force: true });
+
+// Kiểm tra nhanh cấu hình GitHub OAuth (không in secret).
+if (config.githubClientId || config.githubClientSecret) {
+  const id = config.githubClientId;
+  const sec = config.githubClientSecret;
+  const problems = [];
+  if (!/^(Ov23|Iv1\.|Iv23)[A-Za-z0-9]+$/.test(id) && !/^[0-9a-f]{20}$/.test(id)) problems.push(`GITHUB_CLIENT_ID trông không giống client ID (dài ${id.length} ký tự)`);
+  if (/^Iv/.test(id)) problems.push('GITHUB_CLIENT_ID bắt đầu bằng "Iv" là của GitHub App, Hostify cần OAuth App');
+  if (!/^[0-9a-f]{40}$/.test(sec)) problems.push(`GITHUB_CLIENT_SECRET phải là 40 ký tự hex, hiện dài ${sec.length} ký tự${/\s/.test(sec) ? ' và có khoảng trắng' : ''}`);
+  if (sec === id) problems.push('GITHUB_CLIENT_SECRET đang trùng GITHUB_CLIENT_ID');
+  console.log(problems.length ? `[oauth] Cấu hình có vấn đề: ${problems.join('; ')}.` : `[oauth] GitHub OAuth bật (client ${id.slice(0, 8)}…, secret ${sec.length} ký tự hex).`);
+}
 
 const app = express();
 app.disable('x-powered-by');
@@ -22,11 +32,14 @@ if (config.trustProxy) app.set('trust proxy', 1);
 // 1. Project của người dùng: <slug>.PROJECTS_DOMAIN
 app.use(hosting);
 
-// 2. Playground: trang tạm 20 phút (domain riêng nếu có).
-app.use(siteRouter);
-if (config.siteOrigin && config.publicOrigin) {
-  const siteHost = new URL(config.siteOrigin).host;
-  app.use((req, res, next) => (req.get('host') === siteHost ? res.redirect(302, config.publicOrigin + req.originalUrl) : next()));
+// 2. Domain gốc của project (vd hostify.ccwu.cc) không có trang riêng → về trang chính.
+if (config.publicOrigin) {
+  const mainHost = new URL(config.publicOrigin).host;
+  app.use((req, res, next) => {
+    const host = String(req.get('host') || '').toLowerCase();
+    if (host !== mainHost && host.replace(/:\d+$/, '') === config.projectsDomain) return res.redirect(302, config.publicOrigin + '/');
+    next();
+  });
 }
 
 // 3. Trang chính Hostify.
@@ -47,8 +60,7 @@ app.use((req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
   });
-  // Playground tự quản CSP riêng (iframe srcdoc của người dùng thừa hưởng CSP trang cha).
-  if (!req.path.startsWith('/play') && !req.path.startsWith('/api/sites')) res.set('Content-Security-Policy', CSP);
+  res.set('Content-Security-Policy', CSP);
   next();
 });
 
@@ -59,20 +71,15 @@ app.use('/api/admin', express.json({ limit: '64kb' }), auth.csrf, adminApi, json
 const platformApi = express.Router();
 platformApi.use(auth.csrf, (req, res, next) => (req.path.endsWith('/upload') ? next() : express.json({ limit: '256kb' })(req, res, next)), projectsApi);
 platformApi.use(jsonErrors);
-app.use('/api', (req, res, next) => {
-  if (req.path.startsWith('/sites') || req.path.startsWith('/report') || req.path === '/config') return next();
-  platformApi(req, res, next);
-});
-app.use('/api', playgroundApi);
+app.use('/api', platformApi);
+app.use('/api', (req, res) => res.status(404).json({ error: 'Không tìm thấy.' }));
 app.use('/auth', oauth, jsonErrors);
 
 const pub = path.join(__dirname, 'public');
 const html = (file) => (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(pub, file));
 app.get('/', html('index.html'));
-app.get(['/play', '/play/'], html('play.html'));
-app.get('/report/:id', html('report.html'));
 app.get(['/login', '/signup', '/dashboard', '/dashboard/*'], html('app.html'));
-app.get('/healthz', (req, res) => res.json({ ok: true, active: store.size }));
+app.get('/healthz', (req, res) => res.json({ ok: true }));
 app.use(express.static(pub, { maxAge: 0, index: false }));
 app.use((req, res) => res.status(404).type('text').send('Không tìm thấy'));
 
