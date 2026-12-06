@@ -41,7 +41,7 @@ function safeLookup(hostname, options, cb) {
   });
 }
 
-const MAX_FETCH_BYTES = 5 * 1024 * 1024;
+const MAX_FETCH_BYTES = 25 * 1024 * 1024;
 const BAD_REQ_HEADERS = new Set(['host', 'connection', 'content-length', 'transfer-encoding', 'keep-alive', 'upgrade', 'proxy-authorization', 'te', 'trailer', 'expect']);
 
 function doRequest(urlStr, opts, msLeft) {
@@ -65,7 +65,7 @@ function doRequest(urlStr, opts, msLeft) {
       let total = 0;
       res.on('data', (c) => {
         total += c.length;
-        if (total > MAX_FETCH_BYTES) { req.destroy(new Error('Phản hồi fetch quá lớn (tối đa 5 MB).')); return; }
+        if (total > MAX_FETCH_BYTES) { req.destroy(new Error('Phản hồi fetch quá lớn (tối đa 25 MB).')); return; }
         chunks.push(c);
       });
       res.on('end', () => resolve({ status: res.statusCode, statusText: res.statusMessage || '', headers: res.headers, body: Buffer.concat(chunks) }));

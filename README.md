@@ -3,7 +3,8 @@
 Nền tảng host web kiểu Vercel, chạy trên một server Node duy nhất (ví dụ Pterodactyl):
 
 - **Tài khoản**: đăng ký, đăng nhập, đăng xuất, đăng xuất mọi thiết bị, đổi mật khẩu, xoá tài khoản; tuỳ chọn đăng nhập bằng GitHub.
-- **Project**: mỗi project có subdomain riêng `ten-project.PROJECTS_DOMAIN`.
+- **Project**: mỗi project có subdomain riêng, chọn được domain gốc (vd `hostify.ccwu.cc`, `onlinehost.cc.cd`), đổi tên bất cứ lúc nào, gắn thêm domain riêng.
+- **Build**: repo React, Vite, Vue, Svelte, Astro, Next (export), Angular… được `npm install` + `npm run build` ngay trên server.
 - **Deploy**: từ repo GitHub (public, hoặc private khi đã liên kết GitHub), kéo thả thư mục hay file `.zip` ngay trên dashboard, webhook tự deploy khi push, deploy hook.
 - **Bản deploy bất biến**: mỗi bản có link xem trước `ten--abcd1234.PROJECTS_DOMAIN`. Đưa bản cũ lên production chỉ bằng một nút.
 - **Web tĩnh**: không có bước build. Hỗ trợ clean URL, `404.html`, SPA fallback, redirects/rewrites/headers qua `hostify.json`, và đọc được phần tương tự trong `vercel.json`.
@@ -73,7 +74,8 @@ Nếu không bật OAuth, repo công khai vẫn deploy được. Webhook thì ng
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `PUBLIC_ORIGIN` | *(theo request)* | URL trang chính, ví dụ `https://hostify.cc.cd` |
-| `PROJECTS_DOMAIN` | `localhost` | Domain gốc cho project: `<tên>.PROJECTS_DOMAIN` |
+| `PROJECTS_DOMAIN` | `localhost` | Domain gốc mặc định cho project: `<tên>.PROJECTS_DOMAIN` |
+| `PROJECTS_DOMAINS` | *(trống)* | Domain gốc thêm, cách nhau bằng dấu phẩy. Admin cũng thêm được trong trang Quản trị |
 | `PROJECTS_SCHEME` / `PROJECTS_PORT` | `https` khi có domain / *(trống)* | Dùng để tạo link project |
 | `TRUST_PROXY` | *(trống)* | `cloudflare` hoặc `1` (nginx). Chỉ bật khi app thật sự chạy sau proxy |
 | `ADMIN_EMAILS` | *(trống)* | Danh sách email admin, cách nhau bằng dấu phẩy |
@@ -81,16 +83,20 @@ Nếu không bật OAuth, repo công khai vẫn deploy được. Webhook thì ng
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | *(trống)* | Bật GitHub OAuth |
 | `GITHUB_TOKEN` | *(trống)* | Token chỉ đọc (tuỳ chọn), giúp tăng hạn mức khi tải repo công khai |
 | `SECRET_KEY` | *(tự tạo `data/secret.key`)* | Khoá mã hoá token GitHub và biến môi trường |
-| `MAX_PROJECTS_PER_USER` | `5` | |
-| `MAX_DEPLOY_MB` / `MAX_DEPLOY_FILES` | `50` / `5000` | Giới hạn mỗi lần deploy |
+| `MAX_PROJECTS_PER_USER` | `50` | |
+| `MAX_DEPLOY_MB` / `MAX_DEPLOY_FILES` | `300` / `30000` | Giới hạn mỗi lần deploy |
+| `DEPLOYS_PER_HOUR` | `120` | Số lần deploy mỗi tài khoản mỗi giờ |
+| `BUILD_FOR` | `trusted` | Ai được build (`npm install` + `npm run build`) trên server: `trusted` (admin và tài khoản được admin bật), `all`, `off` |
+| `BUILD_TIMEOUT_MINUTES` / `BUILD_MEMORY_MB` | `15` / `2048` | Thời gian và RAM tối đa cho một lần build |
 | `KEEP_DEPLOYMENTS` | `10` | Số bản deploy giữ lại cho mỗi project |
-| `FN_TIMEOUT_SECONDS` / `FN_MAX_TIMEOUT_SECONDS` | `10` / `30` | Thời gian chạy mặc định / tối đa (khi đặt `maxDuration`) |
-| `FN_MEMORY_MB` | `64` | RAM tối đa mỗi lần gọi function |
-| `FN_CONCURRENCY` / `FN_PROJECT_CONCURRENCY` | `8` / `4` | Số function chạy cùng lúc trên toàn server / mỗi project |
-| `FN_RATE_PER_MINUTE` | `120` | Số lượt gọi mỗi IP mỗi project mỗi phút |
-| `FN_FETCH_LIMIT` | `20` | Số lần `fetch` mỗi lượt gọi |
+| `FN_TIMEOUT_SECONDS` / `FN_MAX_TIMEOUT_SECONDS` | `30` / `120` | Thời gian chạy mặc định / tối đa (khi đặt `maxDuration`) |
+| `FN_MEMORY_MB` | `256` | RAM tối đa mỗi lần gọi function |
+| `FN_CONCURRENCY` / `FN_PROJECT_CONCURRENCY` | `16` / `8` | Số function chạy cùng lúc trên toàn server / mỗi project |
+| `FN_RATE_PER_MINUTE` | `1000` | Số lượt gọi mỗi IP mỗi project mỗi phút |
+| `FN_FETCH_LIMIT` | `100` | Số lần `fetch` mỗi lượt gọi |
 | `FN_BLOCK_IPS` | *(trống)* | Chặn thêm IP cho `fetch` (nên đặt IP public của node) |
-| `KV_QUOTA_MB` | `10` | Dung lượng KV mỗi project |
+| `KV_QUOTA_MB` | `200` | Dung lượng KV mỗi project |
+| `FN_BODY_MB` | `10` | Body request tối đa gửi vào function |
 
 ## Viết serverless function
 

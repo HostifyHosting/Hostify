@@ -8,6 +8,7 @@ const { jsonErrors } = require('./src/http');
 const { router: authApi, oauth } = require('./src/routes/auth');
 const { router: projectsApi, admin: adminApi, hooks } = require('./src/routes/projects');
 const { hosting } = require('./src/hosting');
+const domains = require('./src/domains');
 
 // Dọn dữ liệu của playground 20 phút cũ (đã bỏ).
 fs.rmSync(path.join(config.dataRoot, 'sites'), { recursive: true, force: true });
@@ -32,12 +33,12 @@ if (config.trustProxy) app.set('trust proxy', 1);
 // 1. Project của người dùng: <slug>.PROJECTS_DOMAIN
 app.use(hosting);
 
-// 2. Domain gốc của project (vd hostify.ccwu.cc) không có trang riêng → về trang chính.
+// 2. Domain gốc của project (vd hostify.ccwu.cc, onlinehost.cc.cd) không có trang riêng → về trang chính.
 if (config.publicOrigin) {
   const mainHost = new URL(config.publicOrigin).host;
   app.use((req, res, next) => {
     const host = String(req.get('host') || '').toLowerCase();
-    if (host !== mainHost && host.replace(/:\d+$/, '') === config.projectsDomain) return res.redirect(302, config.publicOrigin + '/');
+    if (host !== mainHost && domains.isPlatformApex(host.replace(/:\d+$/, ''))) return res.redirect(302, config.publicOrigin + '/');
     next();
   });
 }
@@ -101,5 +102,5 @@ app.use(express.static(pub, {
 app.use((req, res) => res.status(404).type('text').send('Không tìm thấy'));
 
 app.listen(config.port, config.host, () => {
-  console.log(`[hostify] chạy tại http://${config.host}:${config.port} · project: *.${config.projectsDomain}`);
+  console.log(`[hostify] chạy tại http://${config.host}:${config.port} · project: ${domains.list().map((d) => '*.' + d).join(', ')}`);
 });

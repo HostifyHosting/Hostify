@@ -31,7 +31,7 @@ class Collector {
     const p = cleanPath(rawPath);
     if (!p) return;
     // Rác của macOS / git: không deploy.
-    if (/(^|\/)(\._[^/]*|\.DS_Store|__MACOSX|\.git)(\/|$)/.test(p)) return;
+    if (/(^|\/)(\._[^/]*|\.DS_Store|__MACOSX|\.git|node_modules)(\/|$)/.test(p)) return;
     if (this.files.size >= this.limits.maxFiles) throw new HttpError(413, `Quá nhiều file (tối đa ${this.limits.maxFiles}).`);
     this.bytes += data.length;
     if (this.bytes > this.limits.maxBytes) throw new HttpError(413, `Mã nguồn quá lớn (tối đa ${Math.round(this.limits.maxBytes / 1048576)} MB).`);

@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const config = require('./config');
 const { get, all, run, newId } = require('./db');
 const { HttpError } = require('./validate');
+const domains = require('./domains');
 
 const RESERVED = new Set([
   'www', 'api', 'app', 'admin', 'dashboard', 'mail', 'smtp', 'ftp', 'static', 'cdn', 'assets', 'play', 'status',
@@ -71,13 +72,32 @@ function validateRootDir(d) {
 const deploymentsDir = path.join(config.dataRoot, 'deployments');
 const deploymentPath = (id) => path.join(deploymentsDir, id);
 
-function projectUrl(slug, deployId) {
+/** Link của project. `project` là hàng trong bảng projects (hoặc slug, dùng domain mặc định). */
+function projectUrl(project, deployId) {
+  const slug = typeof project === 'string' ? project : project.slug;
+  const domain = typeof project === 'string' ? config.projectsDomain : domains.effective(project);
   const host = deployId ? `${slug}--${deployId.slice(0, 8)}` : slug;
   const port = config.projectsPort ? ':' + config.projectsPort : '';
-  return `${config.projectsScheme}://${host}.${config.projectsDomain}${port}`;
+  return `${config.projectsScheme}://${host}.${domain}${port}`;
 }
 
-function create(userId, { slug, repo, branch, rootDir }) {
+function validateDomain(d) {
+  const name = domains.clean(d);
+  if (!name) return null;
+  if (!domains.list().includes(name)) throw new HttpError(400, 'Domain không có trong danh sách.', 'domain');
+  return domains.isDefault(name) ? null : name;
+}
+
+/** Đổi tên (subdomain) và/hoặc domain gốc của project. */
+function rename(project, { slug, domain }) {
+  const s = slug !== undefined ? validateSlug(slug) : project.slug;
+  const d = domain !== undefined ? validateDomain(domain) : project.domain;
+  if (s !== project.slug && get('SELECT 1 FROM projects WHERE slug = ? AND id != ?', s, project.id)) throw new HttpError(409, 'Tên này đã có người dùng.', 'slug');
+  run('UPDATE projects SET slug = ?, domain = ?, updated_at = ? WHERE id = ?', s, d, Date.now(), project.id);
+  return get('SELECT * FROM projects WHERE id = ?', project.id);
+}
+
+function create(userId, { slug, repo, branch, rootDir, domain }) {
   const s = validateSlug(slug);
   const count = get('SELECT COUNT(*) AS n FROM projects WHERE user_id = ?', userId).n;
   if (count >= config.maxProjectsPerUser) throw new HttpError(403, `Mỗi tài khoản có tối đa ${config.maxProjectsPerUser} project.`);
@@ -89,10 +109,10 @@ function create(userId, { slug, repo, branch, rootDir }) {
   const id = newId(12);
   const now = Date.now();
   run(
-    `INSERT INTO projects (id, user_id, slug, repo, branch, root_dir, webhook_secret, deploy_hook, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO projects (id, user_id, slug, repo, branch, root_dir, webhook_secret, deploy_hook, created_at, updated_at, domain)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     id, userId, s, parsed.repo, validateBranch(branch), validateRootDir(rootDir),
-    crypto.randomBytes(24).toString('hex'), crypto.randomBytes(18).toString('base64url'), now, now,
+    crypto.randomBytes(24).toString('hex'), crypto.randomBytes(18).toString('base64url'), now, now, validateDomain(domain),
   );
   return get('SELECT * FROM projects WHERE id = ?', id);
 }
@@ -124,7 +144,8 @@ function publicProject(p, { full = false } = {}) {
   const out = {
     id: p.id,
     slug: p.slug,
-    url: projectUrl(p.slug),
+    url: projectUrl(p),
+    domain: domains.effective(p),
     repo: p.repo,
     branch: p.branch,
     rootDir: p.root_dir,
@@ -137,6 +158,7 @@ function publicProject(p, { full = false } = {}) {
     latest: latest ? { id: latest.id, state: latest.state, createdAt: latest.created_at } : null,
   };
   if (full) {
+    out.customDomains = domains.customOf(p.id);
     out.deployHook = p.deploy_hook;
     out.webhookSecret = p.webhook_secret;
   }
@@ -145,5 +167,5 @@ function publicProject(p, { full = false } = {}) {
 
 module.exports = {
   validateSlug, parseRepo, parseRepoUrl, validateBranch, validateRootDir, create, bySlugForUser, remove, deleteAllOfUser,
-  publicProject, projectUrl, deploymentPath, deploymentsDir,
+  publicProject, projectUrl, deploymentPath, deploymentsDir, rename, validateDomain,
 };

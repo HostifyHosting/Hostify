@@ -40,6 +40,11 @@ function normalizeConfig(raw) {
     if (out.split('/').some((s) => s === '..')) throw new HttpError(400, 'outputDirectory không hợp lệ.');
     cfg.outputDirectory = out;
   }
+  // Lệnh build/cài đặt (giống Vercel). Chuỗi rỗng hoặc false = bỏ qua bước đó.
+  for (const k of ['buildCommand', 'installCommand']) {
+    if (raw[k] === false || raw[k] === null || raw[k] === '') cfg[k] = '';
+    else if (typeof raw[k] === 'string') cfg[k] = str(raw[k], 500).replace(/[\r\n]+/g, ' ').trim();
+  }
   cfg.cleanUrls = raw.cleanUrls !== false;
   if (raw.trailingSlash === true || raw.trailingSlash === false) cfg.trailingSlash = raw.trailingSlash;
   if (raw.spa === true) cfg.spa = 'index.html';

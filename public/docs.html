@@ -35,6 +35,8 @@
     <div class="doc-grid">
           <nav class="doc-toc" aria-label="Mục lục hướng dẫn">
             <a href="#d-start">Bắt đầu</a>
+            <a href="#d-build">React, Vite…</a>
+            <a href="#d-domain">Domain</a>
             <a href="#d-fn">Serverless function</a>
             <a href="#d-kv">KV</a>
             <a href="#d-env">Biến môi trường</a>
@@ -49,8 +51,66 @@
                 <li>Nhập repo GitHub (vd <code>owner/my-site</code>) và nhánh, hoặc kéo thả thư mục.</li>
                 <li>Hostify tải mã, kiểm tra cú pháp function và cho bạn link <code>ten-project.<span class="dom">hostify.ccwu.cc</span></code>.</li>
               </ol>
-              <p>Không có bước build: file nào trong repo thì phục vụ đúng file đó. Dự án React/Vue hãy build sẵn rồi commit thư mục <code>dist/</code>, đặt <code>"outputDirectory": "dist"</code>.</p>
+              <p>Web tĩnh (HTML/CSS/JS) chạy luôn, không cần cấu hình. Dự án React, Vite, Vue… xem mục <a href="#d-build">React, Vite…</a>.</p>
             </article>
+            <article id="d-build">
+              <h3>React, Vite, Vue, Svelte, Astro…</h3>
+              <p>Repo có <code>package.json</code> với script <code>build</code> thì Hostify tự chạy <code>npm install</code> rồi <code>npm run build</code>, sau đó phục vụ thư mục kết quả. Không cần commit <code>dist/</code>.</p>
+              <div class="table-wrap">
+                <table>
+                  <tbody>
+                    <tr><th scope="row">Vite (React, Vue, Svelte, Solid…)</th><td><code>dist</code>, tự bật SPA</td></tr>
+                    <tr><th scope="row">Create React App</th><td><code>build</code>, tự bật SPA</td></tr>
+                    <tr><th scope="row">Vue CLI, Parcel</th><td><code>dist</code>, tự bật SPA</td></tr>
+                    <tr><th scope="row">Angular</th><td><code>dist/&lt;tên&gt;/browser</code>, tự bật SPA</td></tr>
+                    <tr><th scope="row">Astro, Nuxt (generate), SvelteKit (adapter-static)</th><td><code>dist</code>, <code>.output/public</code>, <code>build</code></td></tr>
+                    <tr><th scope="row">Next.js</th><td><code>out</code>, cần <code>output: "export"</code> trong <code>next.config.js</code></td></tr>
+                    <tr><th scope="row">Gatsby, Docusaurus, VitePress</th><td><code>public</code>, <code>build</code>, <code>.vitepress/dist</code></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>SPA nghĩa là đường dẫn như <code>/about</code> của React Router vẫn trả về <code>index.html</code>. Biến môi trường của project (vd <code>VITE_API_URL</code>) có sẵn lúc build. Cài bằng <code>npm</code>, kể cả repo dùng yarn hay pnpm.</p>
+              <p>Đổi lệnh hoặc thư mục trong <code>hostify.json</code>:</p>
+<pre class="log doc-code">{
+  "installCommand": "npm install --legacy-peer-deps",
+  "buildCommand": "npm run build:prod",
+  "outputDirectory": "dist"
+}</pre>
+              <p>Đặt <code>"buildCommand": ""</code> để tắt build. Build chạy trên server nên tài khoản cần được admin bật <b>Cho build</b>.</p>
+              <h3>Build bằng GitHub Actions</h3>
+              <p>Không muốn build trên server, hoặc project nặng: để GitHub build rồi đẩy kết quả sang nhánh <code>hostify</code>. Trong Hostify đặt <b>Nhánh production</b> là <code>hostify</code>. Thêm file <code>.github/workflows/hostify.yml</code>:</p>
+<pre class="log doc-code">name: Build cho Hostify
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Thư mục kết quả: dist (Vite), build (CRA)…
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: hostify</pre>
+              <p>Mỗi lần push lên <code>main</code>, GitHub build và cập nhật nhánh <code>hostify</code>, webhook báo Hostify deploy. Nhánh <code>hostify</code> chỉ có file đã build nên Hostify phục vụ thẳng, không build lại.</p>
+            </article>
+
+            <article id="d-domain">
+              <h3>Domain</h3>
+              <p>Trong <b>Cài đặt → Domain</b> của project, đổi subdomain và chọn domain gốc (vd <code>.hostify.ccwu.cc</code> hoặc <code>.onlinehost.cc.cd</code>). Đổi domain gốc thì link cũ tự chuyển sang link mới.</p>
+              <p>Domain riêng (vd <code>www.ten-ban.com</code>): thêm ở mục <b>Domain riêng</b>, tạo bản ghi TXT <code>_hostify.www.ten-ban.com</code> theo giá trị hiển thị, trỏ domain về project (CNAME, bật proxy Cloudflare) rồi bấm <b>Kiểm tra</b>.</p>
+            </article>
+
             <article id="d-fn">
               <h3>Serverless function</h3>
               <p>File <code>api/hello.js</code> → <code>/api/hello</code>. <code>api/users/[id].js</code> → <code>/api/users/42</code> (tham số trong <code>req.params.id</code>). <code>api/[...path].js</code> bắt mọi đường dẫn con. File hoặc thư mục bắt đầu bằng <code>_</code> không thành endpoint, dùng làm thư viện.</p>
@@ -106,13 +166,15 @@ await kv.delete('user:1');</pre>
               <div class="table-wrap">
                 <table>
                   <tbody>
-                    <tr><th scope="row">Project mỗi tài khoản</th><td>5</td></tr>
-                    <tr><th scope="row">Dung lượng mỗi deploy</th><td>50 MB, 5.000 file</td></tr>
-                    <tr><th scope="row">Thời gian chạy function</th><td>10 giây (tối đa 30 giây với <code>maxDuration</code>)</td></tr>
-                    <tr><th scope="row">Bộ nhớ function</th><td>64 MB</td></tr>
-                    <tr><th scope="row">Body request / fetch ra ngoài</th><td>1 MB / 5 MB, tối đa 20 lần fetch mỗi lượt</td></tr>
-                    <tr><th scope="row">KV</th><td>10 MB mỗi project</td></tr>
-                    <tr><th scope="row">Lượt gọi function</th><td>120 lượt/phút mỗi IP</td></tr>
+                    <tr><th scope="row">Project mỗi tài khoản</th><td>50</td></tr>
+                    <tr><th scope="row">Dung lượng mỗi deploy</th><td>300 MB, 30.000 file (tải file lên qua web tối đa khoảng 100 MB)</td></tr>
+                    <tr><th scope="row">Thời gian build</th><td>15 phút</td></tr>
+                    <tr><th scope="row">Thời gian chạy function</th><td>30 giây (tối đa 120 giây với <code>maxDuration</code>)</td></tr>
+                    <tr><th scope="row">Bộ nhớ function</th><td>256 MB</td></tr>
+                    <tr><th scope="row">Body request / fetch ra ngoài</th><td>10 MB / 25 MB, tối đa 100 lần fetch mỗi lượt</td></tr>
+                    <tr><th scope="row">KV</th><td>200 MB mỗi project</td></tr>
+                    <tr><th scope="row">Lượt gọi function</th><td>1.000 lượt/phút mỗi IP</td></tr>
+                    <tr><th scope="row">Deploy</th><td>120 lần/giờ</td></tr>
                   </tbody>
                 </table>
               </div>

@@ -1,5 +1,6 @@
 'use strict';
-// Phục vụ project theo subdomain: <slug>.PROJECTS_DOMAIN (production) và <slug>--<id8>.PROJECTS_DOMAIN (preview).
+// Phục vụ project theo subdomain: <slug>.<domain gốc> (production), <slug>--<id8>.<domain gốc> (preview)
+// và domain riêng đã xác minh của người dùng.
 // Thứ tự: redirects → /api/* (serverless function) → rewrites → file tĩnh → SPA / 404.html.
 const fs = require('fs');
 const path = require('path');
@@ -7,23 +8,26 @@ const express = require('express');
 const config = require('./config');
 const { get, all, run, decrypt } = require('./db');
 const { deploymentPath, projectUrl } = require('./projects');
+const domains = require('./domains');
 const routing = require('./deploy/routing');
 const { invoke } = require('./functions/runtime');
 const { clientIp, createLimiter } = require('./ip');
 
-const suffix = '.' + config.projectsDomain;
 const fnLimiter = createLimiter({ limit: config.fnRatePerMinute, windowMs: 60 * 1000 });
 let runningTotal = 0;
 const runningByProject = new Map();
 
+const normHost = (h) => String(h || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+
 /** Tách slug (+ tiền tố deployment) từ Host header; null nếu không phải domain project. */
 function parseHost(hostHeader) {
-  const host = String(hostHeader || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
-  if (!host.endsWith(suffix)) return null;
-  const label = host.slice(0, -suffix.length);
+  const host = normHost(hostHeader);
+  const m = domains.matchPlatformHost(host);
+  if (!m) return null;
+  const label = m.label;
   if (!label || label.includes('.') || !/^[a-z0-9-]+$/.test(label)) return null;
   const i = label.indexOf('--');
-  return i < 0 ? { slug: label, prefix: null } : { slug: label.slice(0, i), prefix: label.slice(i + 2) };
+  return i < 0 ? { slug: label, prefix: null, domain: m.domain } : { slug: label.slice(0, i), prefix: label.slice(i + 2), domain: m.domain };
 }
 
 // Cache cấu hình đã parse theo deployment.
@@ -124,7 +128,7 @@ async function runFunction(req, res, project, d, match) {
       if (!HOP.has(k) && !k.startsWith('cf-') && k !== 'x-forwarded-for' && k !== 'x-real-ip') headers.push([k, req.rawHeaders[i + 1]]);
     }
     headers.push(['x-forwarded-for', ip], ['x-real-ip', ip]);
-    const env = { HOSTIFY: '1', HOSTIFY_URL: projectUrl(project.slug), HOSTIFY_PROJECT: project.slug, HOSTIFY_DEPLOYMENT_ID: d.id };
+    const env = { HOSTIFY: '1', HOSTIFY_URL: projectUrl(project), HOSTIFY_PROJECT: project.slug, HOSTIFY_DEPLOYMENT_ID: d.id };
     for (const row of all('SELECT key, value FROM env_vars WHERE project_id = ?', project.id)) {
       try { env[row.key] = decrypt(row.value); } catch { /* khoá đổi */ }
     }
@@ -179,18 +183,33 @@ async function runFunction(req, res, project, d, match) {
   res.end(result.body || '');
 }
 
-const rawBody = express.raw({ type: () => true, limit: '1mb' });
+const rawBody = express.raw({ type: () => true, limit: config.fnBodyBytes });
 
 /** Middleware: xử lý request nếu Host là domain project, ngược lại next(). */
 function hosting(req, res, next) {
-  const h = parseHost(req.get('host'));
-  if (!h) return next();
+  let h = parseHost(req.get('host'));
+  let project;
+  if (h) {
+    project = get('SELECT * FROM projects WHERE slug = ?', h.slug);
+  } else {
+    // Domain riêng của người dùng (đã xác minh) → bản production.
+    const host = normHost(req.get('host'));
+    const pid = host && domains.projectForCustomHost(host);
+    if (!pid) return next();
+    project = get('SELECT * FROM projects WHERE id = ?', pid);
+    h = { slug: project && project.slug, prefix: null, custom: true };
+  }
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Hostify': 'project' });
   res.removeHeader('X-Powered-By');
 
-  const project = get('SELECT * FROM projects WHERE slug = ?', h.slug);
   if (!project) return page(res, 404, 'Không có project này', `Chưa có project nào tên “${h.slug}”.`);
   if (project.disabled) return page(res, 451, 'Project đã bị tạm khoá', 'Project này đã bị quản trị viên tạm khoá.');
+  // Project chọn domain gốc khác → chuyển về đúng domain (giữ đường dẫn).
+  if (!h.custom && h.domain !== domains.effective(project)) {
+    const label = h.prefix ? `${project.slug}--${h.prefix}` : project.slug;
+    const port = config.projectsPort ? ':' + config.projectsPort : '';
+    return res.redirect(308, `${config.projectsScheme}://${label}.${domains.effective(project)}${port}${req.originalUrl}`);
+  }
 
   let depId = project.production_id;
   if (h.prefix !== null) {
@@ -224,7 +243,7 @@ function hosting(req, res, next) {
     const match = routing.matchFunction(d.fns, p);
     if (!match) return false;
     rawBody(req, res, (err) => {
-      if (err) return res.status(err.status || 400).type('text').send(err.type === 'entity.too.large' ? 'Body quá lớn (tối đa 1 MB).' : 'Body không hợp lệ.');
+      if (err) return res.status(err.status || 400).type('text').send(err.type === 'entity.too.large' ? `Body quá lớn (tối đa ${Math.round(config.fnBodyBytes / 1048576)} MB).` : 'Body không hợp lệ.');
       runFunction(req, res, project, d, match).catch((e) => { console.error('[functions]', e); if (!res.headersSent) res.status(500).type('text').send('FUNCTION_ERROR'); });
     });
     return true;

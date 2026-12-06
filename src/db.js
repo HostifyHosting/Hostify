@@ -106,6 +106,25 @@ CREATE INDEX IF NOT EXISTS fn_logs_project ON fn_logs(project_id, id);
 const userCols = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
 if (!userCols.has('terms_version')) db.exec('ALTER TABLE users ADD COLUMN terms_version TEXT');
 if (!userCols.has('terms_accepted_at')) db.exec('ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER');
+// Quyền chạy lệnh build (npm install / npm run build) trên server.
+if (!userCols.has('can_build')) db.exec('ALTER TABLE users ADD COLUMN can_build INTEGER NOT NULL DEFAULT 0');
+// Domain gốc của project (NULL = domain mặc định).
+const projectCols = new Set(db.prepare('PRAGMA table_info(projects)').all().map((c) => c.name));
+if (!projectCols.has('domain')) db.exec('ALTER TABLE projects ADD COLUMN domain TEXT');
+db.exec(`
+CREATE TABLE IF NOT EXISTS domains (
+  name TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS custom_domains (
+  host TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  token TEXT NOT NULL,
+  verified_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS custom_domains_project ON custom_domains(project_id);
+`);
 
 /** Câu lệnh đã chuẩn bị, cache theo SQL. */
 const cache = new Map();

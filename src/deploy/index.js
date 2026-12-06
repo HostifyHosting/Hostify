@@ -9,6 +9,7 @@ const { HttpError } = require('../validate');
 const { extract, extractGithubStream } = require('./archive');
 const { deploymentPath, deploymentsDir } = require('../projects');
 const routing = require('./routing');
+const builder = require('./builder');
 
 fs.mkdirSync(deploymentsDir, { recursive: true });
 
@@ -26,6 +27,22 @@ function pump() {
 function appendLog(id, line) {
   const stamp = new Date().toISOString().slice(11, 19);
   run("UPDATE deployments SET log = substr(log || ?, -20000) WHERE id = ?", `[${stamp}] ${line}\n`, id);
+}
+
+/** Chủ project có được chạy lệnh build trên server không. */
+function canBuild(project) {
+  if (config.buildFor === 'off') return false;
+  if (config.buildFor === 'all') return true;
+  const owner = get('SELECT email, can_build FROM users WHERE id = ?', project.user_id);
+  return Boolean(owner && (owner.can_build || require('../auth').isAdmin(owner)));
+}
+
+function projectEnv(project) {
+  const env = {};
+  for (const row of all('SELECT key, value FROM env_vars WHERE project_id = ?', project.id)) {
+    try { env[row.key] = decrypt(row.value); } catch { /* khoá đổi */ }
+  }
+  return env;
 }
 
 function githubToken(project) {
@@ -123,19 +140,30 @@ async function build(dep, project, input) {
     }
     if (fns.length) log(`Tìm thấy ${fns.length} serverless function: ${fns.map((f) => f.route).join(', ')}`);
 
-    const staticPrefix = cfg.outputDirectory ? cfg.outputDirectory + '/' : '';
-    const staticCount = [...files.keys()].filter((k) => k.startsWith(staticPrefix) && !k.startsWith('api/')).length;
-    if (!staticCount && !fns.length) throw new HttpError(400, `Thư mục "${cfg.outputDirectory}" không có file nào.`);
-    if (!files.has(staticPrefix + 'index.html') && !fns.length) log('Cảnh báo: không có index.html ở thư mục gốc.');
+    // React, Vite, Vue…: npm install + npm run build ngay trên server.
+    const built = await builder.maybeBuild({ dir: tmp, cfg, env: projectEnv(project), log, allowed: canBuild(project) });
+    let fileCount = files.size;
+    if (built) {
+      cfg.outputDirectory = built.outputDirectory;
+      cfg.framework = built.framework;
+      // SPA (React Router, Vue Router…): đường dẫn lạ trả về index.html, trừ khi đã tự cấu hình.
+      if (built.spa && cfg.spa === undefined && !cfg.rewrites.length) cfg.spa = 'index.html';
+      ({ files: fileCount, bytes } = builder.measure(tmp));
+    } else {
+      const staticPrefix = cfg.outputDirectory ? cfg.outputDirectory + '/' : '';
+      const staticCount = [...files.keys()].filter((k) => k.startsWith(staticPrefix) && !k.startsWith('api/')).length;
+      if (!staticCount && !fns.length) throw new HttpError(400, `Thư mục "${cfg.outputDirectory}" không có file nào.`);
+      if (!files.has(staticPrefix + 'index.html') && !fns.length) log('Cảnh báo: không có index.html ở thư mục gốc.');
+    }
 
     fs.rmSync(dir, { recursive: true, force: true });
     fs.renameSync(tmp, dir);
 
     run(
       `UPDATE deployments SET state = 'ready', files = ?, bytes = ?, functions = ?, config = ?, commit_sha = ?, commit_message = ?, ready_at = ? WHERE id = ?`,
-      files.size, bytes, JSON.stringify(fns), JSON.stringify(cfg), sha, message, Date.now(), dep.id,
+      fileCount, bytes, JSON.stringify(fns), JSON.stringify(cfg), sha, message, Date.now(), dep.id,
     );
-    log(`Xong: ${files.size} file, ${(bytes / 1024).toFixed(0)} KB.`);
+    log(`Xong: ${fileCount} file, ${(bytes / 1024).toFixed(0)} KB.`);
     if (input.promote !== false) {
       run('UPDATE projects SET production_id = ?, updated_at = ? WHERE id = ?', dep.id, Date.now(), project.id);
       log('Đã đưa lên production.');
@@ -203,4 +231,4 @@ function removeDeployment(project, deployId) {
 // Khởi động lại giữa chừng → đánh dấu lỗi các bản đang dở.
 run("UPDATE deployments SET state = 'error', log = log || ? WHERE state IN ('queued','building')", '[restart] Máy chủ khởi động lại khi đang deploy. Hãy deploy lại.\n');
 
-module.exports = { enqueue, promote, removeDeployment };
+module.exports = { enqueue, promote, removeDeployment, canBuild };

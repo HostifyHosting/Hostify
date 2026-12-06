@@ -27,6 +27,17 @@ router.get('/me', (req, res) => {
     github: Boolean(config.githubClientId),
     signup: config.allowSignup,
     domain: config.projectsDomain,
+    domains: require('../domains').list(),
+    canBuild: req.user ? require('../deploy').canBuild({ user_id: req.user.id }) : false,
+    limits: {
+      projects: config.maxProjectsPerUser,
+      deployMb: Math.round(config.maxDeployBytes / 1048576),
+      fnTimeout: config.fnTimeoutMs / 1000,
+      fnMaxTimeout: config.fnMaxTimeoutMs / 1000,
+      fnMemoryMb: config.fnMemoryMb,
+      kvMb: Math.round(config.kvQuotaBytes / 1048576),
+      buildMinutes: config.buildTimeoutMs / 60000,
+    },
   });
 });
 

@@ -9,18 +9,19 @@ const deploy = require('../deploy');
 const { HttpError } = require('../validate');
 const { ah } = require('../http');
 const { createLimiter, clientIp } = require('../ip');
+const domains = require('../domains');
 
 const router = express.Router();
-const deployLimiter = createLimiter({ limit: 20, windowMs: 60 * 60 * 1000 });
+const deployLimiter = createLimiter({ limit: config.deploysPerHour, windowMs: 60 * 60 * 1000 });
 
 function origin(req) {
   return config.publicOrigin || `${req.protocol}://${req.get('host')}`;
 }
 
-function publicDeployment(d, slug, withLog = false) {
+function publicDeployment(d, project, withLog = false) {
   const out = {
     id: d.id,
-    url: projects.projectUrl(slug, d.id),
+    url: projects.projectUrl(project, d.id),
     source: d.source,
     ref: d.ref,
     commit: d.commit_sha,
@@ -89,7 +90,9 @@ router.get('/projects/:slug', (req, res) => {
     project: projects.publicProject(p, { full: true }),
     webhookUrl: `${origin(req)}/api/hooks/github/${p.id}`,
     deployHookUrl: `${origin(req)}/api/hooks/deploy/${p.deploy_hook}`,
-    domain: config.projectsDomain,
+    domain: domains.effective(p),
+    domains: domains.list(),
+    canBuild: deploy.canBuild(p),
   });
 });
 
@@ -102,7 +105,9 @@ router.patch('/projects/:slug', ah(async (req, res) => {
   const rootDir = projects.validateRootDir(parsed.rootDir !== undefined ? parsed.rootDir : (b.rootDir !== undefined ? b.rootDir : p.root_dir));
   const autoDeploy = b.autoDeploy !== undefined ? (b.autoDeploy ? 1 : 0) : p.auto_deploy;
   run('UPDATE projects SET repo = ?, branch = ?, root_dir = ?, auto_deploy = ?, updated_at = ? WHERE id = ?', repo, branch, rootDir, autoDeploy, Date.now(), p.id);
-  const updated = get('SELECT * FROM projects WHERE id = ?', p.id);
+  let updated = get('SELECT * FROM projects WHERE id = ?', p.id);
+  // Đổi subdomain / domain gốc.
+  if (b.slug !== undefined || b.domain !== undefined) updated = projects.rename(updated, { slug: b.slug, domain: b.domain });
   const webhook = repo && repo !== p.repo ? await ensureWebhook(req, updated) : undefined;
   res.json({ project: projects.publicProject(updated, { full: true }), webhook });
 }));
@@ -136,7 +141,7 @@ router.post('/projects/:slug/webhook', ah(async (req, res) => {
 router.get('/projects/:slug/deployments', (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
   const rows = all('SELECT * FROM deployments WHERE project_id = ? ORDER BY created_at DESC LIMIT 50', p.id);
-  res.json({ deployments: rows.map((d) => publicDeployment(d, p.slug)), productionId: p.production_id });
+  res.json({ deployments: rows.map((d) => publicDeployment(d, p)), productionId: p.production_id });
 });
 
 router.post('/projects/:slug/deployments', (req, res) => {
@@ -144,7 +149,7 @@ router.post('/projects/:slug/deployments', (req, res) => {
   limitDeploy(req);
   const ref = req.body && req.body.ref ? projects.validateBranch(req.body.ref) : undefined;
   const d = deploy.enqueue(p, { source: 'github', ref, createdBy: req.user.email || req.user.github_login || '', promote: !(req.body && req.body.preview) });
-  res.status(202).json({ deployment: publicDeployment(d, p.slug) });
+  res.status(202).json({ deployment: publicDeployment(d, p) });
 });
 
 router.post('/projects/:slug/upload', express.raw({ type: () => true, limit: config.maxDeployBytes + 1024 * 1024 }), (req, res) => {
@@ -152,14 +157,14 @@ router.post('/projects/:slug/upload', express.raw({ type: () => true, limit: con
   if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'Không nhận được file.');
   limitDeploy(req);
   const d = deploy.enqueue(p, { source: 'upload', archive: req.body, createdBy: req.user.email || req.user.github_login || '', promote: req.query.preview !== '1' });
-  res.status(202).json({ deployment: publicDeployment(d, p.slug) });
+  res.status(202).json({ deployment: publicDeployment(d, p) });
 });
 
 router.get('/projects/:slug/deployments/:id', (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
   const d = get('SELECT * FROM deployments WHERE id = ? AND project_id = ?', req.params.id, p.id);
   if (!d) throw new HttpError(404, 'Không tìm thấy deployment.');
-  res.json({ deployment: publicDeployment(d, p.slug, true), isProduction: p.production_id === d.id });
+  res.json({ deployment: publicDeployment(d, p, true), isProduction: p.production_id === d.id });
 });
 
 router.post('/projects/:slug/deployments/:id/promote', (req, res) => {
@@ -172,6 +177,23 @@ router.delete('/projects/:slug/deployments/:id', (req, res) => {
   const p = projects.bySlugForUser(req.params.slug, req.user);
   deploy.removeDeployment(p, req.params.id);
   res.json({ ok: true });
+});
+
+// ---- Domain riêng ----
+router.post('/projects/:slug/domains', (req, res) => {
+  const p = projects.bySlugForUser(req.params.slug, req.user);
+  const host = domains.addCustom(p.id, (req.body || {}).host);
+  res.status(201).json({ host, customDomains: domains.customOf(p.id) });
+});
+router.post('/projects/:slug/domains/:host/verify', ah(async (req, res) => {
+  const p = projects.bySlugForUser(req.params.slug, req.user);
+  await domains.verifyCustom(p.id, req.params.host);
+  res.json({ ok: true, customDomains: domains.customOf(p.id) });
+}));
+router.delete('/projects/:slug/domains/:host', (req, res) => {
+  const p = projects.bySlugForUser(req.params.slug, req.user);
+  domains.removeCustom(p.id, req.params.host);
+  res.json({ ok: true, customDomains: domains.customOf(p.id) });
 });
 
 // ---- Biến môi trường ----
@@ -191,9 +213,9 @@ router.put('/projects/:slug/env', (req, res) => {
   const { key, value } = req.body || {};
   if (!ENV_KEY.test(String(key || ''))) throw new HttpError(400, 'Tên biến chỉ gồm chữ, số, gạch dưới và không bắt đầu bằng số.', 'key');
   if (/^HOSTIFY/i.test(key)) throw new HttpError(400, 'Tên bắt đầu bằng HOSTIFY được hệ thống giữ lại.', 'key');
-  if (typeof value !== 'string' || value.length > 16 * 1024) throw new HttpError(400, 'Giá trị tối đa 16 KB.', 'value');
+  if (typeof value !== 'string' || value.length > 64 * 1024) throw new HttpError(400, 'Giá trị tối đa 64 KB.', 'value');
   const count = get('SELECT COUNT(*) AS n FROM env_vars WHERE project_id = ? AND key != ?', p.id, key).n;
-  if (count >= 100) throw new HttpError(400, 'Tối đa 100 biến mỗi project.');
+  if (count >= config.maxEnvVars) throw new HttpError(400, `Tối đa ${config.maxEnvVars} biến mỗi project.`);
   run(`INSERT INTO env_vars (project_id, key, value, updated_at) VALUES (?,?,?,?)
        ON CONFLICT(project_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, p.id, key, encrypt(value), Date.now());
   res.json({ ok: true });
@@ -282,7 +304,7 @@ router.get('/github/repos', ah(async (req, res) => {
 const admin = express.Router();
 admin.use(auth.requireAdmin);
 admin.get('/overview', (req, res) => {
-  const users = all('SELECT id, email, name, github_login, disabled, created_at, (SELECT COUNT(*) FROM projects WHERE user_id = users.id) AS projects FROM users ORDER BY created_at DESC LIMIT 500');
+  const users = all('SELECT id, email, name, github_login, disabled, can_build, created_at, (SELECT COUNT(*) FROM projects WHERE user_id = users.id) AS projects FROM users ORDER BY created_at DESC LIMIT 500');
   const list = all('SELECT p.*, u.email AS owner FROM projects p JOIN users u ON u.id = p.user_id ORDER BY p.updated_at DESC LIMIT 500');
   const stats = {
     users: get('SELECT COUNT(*) AS n FROM users').n,
@@ -291,7 +313,24 @@ admin.get('/overview', (req, res) => {
     storage: get('SELECT COALESCE(SUM(bytes),0) AS b FROM deployments').b,
     invocations24h: get('SELECT COUNT(*) AS n FROM fn_logs WHERE ts > ?', Date.now() - 86400000).n,
   };
-  res.json({ stats, users: users.map((u) => ({ ...u, disabled: Boolean(u.disabled) })), projects: list.map((p) => ({ ...projects.publicProject(p), owner: p.owner })) });
+  res.json({
+    stats,
+    buildFor: config.buildFor,
+    domains: domains.list().map((d) => ({ name: d, isDefault: domains.isDefault(d), projects: get('SELECT COUNT(*) AS n FROM projects WHERE COALESCE(domain, ?) = ?', domains.list()[0], d).n })),
+    users: users.map((u) => ({ ...u, disabled: Boolean(u.disabled), canBuild: Boolean(u.can_build) || auth.isAdmin(u) || config.buildFor === 'all', admin: auth.isAdmin(u) })),
+    projects: list.map((p) => ({ ...projects.publicProject(p), owner: p.owner })),
+  });
+});
+admin.post('/users/:id/build', (req, res) => {
+  run('UPDATE users SET can_build = ? WHERE id = ?', req.body && req.body.canBuild ? 1 : 0, req.params.id);
+  res.json({ ok: true });
+});
+admin.post('/domains', (req, res) => {
+  res.status(201).json({ domain: domains.add((req.body || {}).domain) });
+});
+admin.delete('/domains/:name', (req, res) => {
+  domains.remove(req.params.name);
+  res.json({ ok: true });
 });
 admin.post('/projects/:slug/disable', (req, res) => {
   const p = get('SELECT id FROM projects WHERE slug = ?', req.params.slug);

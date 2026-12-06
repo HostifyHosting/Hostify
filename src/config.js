@@ -37,6 +37,8 @@ Object.assign(module.exports, {
   dataRoot: path.resolve(process.env.DATA_ROOT || path.join(root, 'data')),
   // Domain gốc cho project: <slug>.PROJECTS_DOMAIN (vd hostify.ccwu.cc). Local: "localhost".
   projectsDomain: (process.env.PROJECTS_DOMAIN || 'localhost').toLowerCase().replace(/^\.+|\.+$/g, ''),
+  // Domain gốc thêm (phân cách bằng dấu phẩy). Admin cũng thêm được trong trang Quản trị.
+  extraDomains: list(process.env.PROJECTS_DOMAINS).map((d) => d.replace(/^\.+|\.+$/g, '')),
   // Giao thức + port hiển thị cho link project (vd "https://" và "" trên Cloudflare).
   projectsScheme: process.env.PROJECTS_SCHEME || (process.env.PROJECTS_DOMAIN ? 'https' : 'http'),
   projectsPort: process.env.PROJECTS_PORT || '',
@@ -45,19 +47,27 @@ Object.assign(module.exports, {
   githubClientId: (process.env.GITHUB_CLIENT_ID || '').trim(),
   githubClientSecret: (process.env.GITHUB_CLIENT_SECRET || '').trim(),
   githubToken: process.env.GITHUB_TOKEN || '', // tuỳ chọn: tăng hạn mức tải repo công khai
-  maxProjectsPerUser: num(process.env.MAX_PROJECTS_PER_USER, 5),
-  maxDeployBytes: num(process.env.MAX_DEPLOY_MB, 50) * 1024 * 1024,
-  maxDeployFiles: num(process.env.MAX_DEPLOY_FILES, 5000),
+  maxProjectsPerUser: num(process.env.MAX_PROJECTS_PER_USER, 50),
+  maxDeployBytes: num(process.env.MAX_DEPLOY_MB, 300) * 1024 * 1024,
+  maxDeployFiles: num(process.env.MAX_DEPLOY_FILES, 30000),
   // Repo GitHub được tải tối đa bấy nhiêu (đã nén); chỉ phần trong thư mục gốc mới tính vào MAX_DEPLOY_MB.
-  maxRepoDownloadBytes: num(process.env.MAX_REPO_DOWNLOAD_MB, 500) * 1024 * 1024,
+  maxRepoDownloadBytes: num(process.env.MAX_REPO_DOWNLOAD_MB, 1000) * 1024 * 1024,
   keepDeployments: num(process.env.KEEP_DEPLOYMENTS, 10),
-  fnTimeoutMs: num(process.env.FN_TIMEOUT_SECONDS, 10) * 1000,
-  fnMaxTimeoutMs: num(process.env.FN_MAX_TIMEOUT_SECONDS, 30) * 1000,
-  fnMemoryMb: num(process.env.FN_MEMORY_MB, 64),
-  fnConcurrency: num(process.env.FN_CONCURRENCY, 8),
-  fnPerProjectConcurrency: num(process.env.FN_PROJECT_CONCURRENCY, 4),
-  fnRatePerMinute: num(process.env.FN_RATE_PER_MINUTE, 120),
-  fnFetchLimit: num(process.env.FN_FETCH_LIMIT, 20),
-  kvQuotaBytes: num(process.env.KV_QUOTA_MB, 10) * 1024 * 1024,
+  fnTimeoutMs: num(process.env.FN_TIMEOUT_SECONDS, 30) * 1000,
+  fnMaxTimeoutMs: num(process.env.FN_MAX_TIMEOUT_SECONDS, 120) * 1000,
+  fnMemoryMb: num(process.env.FN_MEMORY_MB, 256),
+  fnConcurrency: num(process.env.FN_CONCURRENCY, 16),
+  fnPerProjectConcurrency: num(process.env.FN_PROJECT_CONCURRENCY, 8),
+  fnRatePerMinute: num(process.env.FN_RATE_PER_MINUTE, 1000),
+  fnFetchLimit: num(process.env.FN_FETCH_LIMIT, 100),
+  fnBodyBytes: num(process.env.FN_BODY_MB, 10) * 1024 * 1024,
+  deploysPerHour: num(process.env.DEPLOYS_PER_HOUR, 120),
+  maxEnvVars: num(process.env.MAX_ENV_VARS, 300),
+  // Build (npm install + npm run build) trên server.
+  // BUILD_FOR: "trusted" (admin + tài khoản được admin cho phép), "all" (mọi người), "off".
+  buildFor: (process.env.BUILD_FOR || 'trusted').toLowerCase(),
+  buildTimeoutMs: num(process.env.BUILD_TIMEOUT_MINUTES, 15) * 60 * 1000,
+  buildMemoryMb: num(process.env.BUILD_MEMORY_MB, 2048),
+  kvQuotaBytes: num(process.env.KV_QUOTA_MB, 200) * 1024 * 1024,
 });
 

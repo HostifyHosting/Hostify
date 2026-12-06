@@ -143,6 +143,7 @@
   // ---------- Trạng thái ----------
   let me = null;
   let meta = { github: false, signup: true };
+  const lim = (k, d) => (meta.limits && meta.limits[k] !== undefined ? meta.limits[k] : d);
   let pollTimer = null;
 
   // ---------- Router ----------
@@ -357,14 +358,17 @@
 
   // ---------- Tạo project ----------
   route('/dashboard/new', async (p, q) => {
-    const domain = (await api('GET', '/api/auth/me')).domain;
+    const info = await api('GET', '/api/auth/me');
+    const domainList = info.domains && info.domains.length ? info.domains : [info.domain];
     const repos = me.github ? await api('GET', '/api/github/repos').catch(() => ({ repos: [] })) : { repos: [] };
     let mode = q.get('mode') === 'upload' ? 'upload' : 'github';
     let pendingUpload = null;
 
     const slug = h('input', { id: 'slug', name: 'slug', type: 'text', required: true, autocomplete: 'off', spellcheck: 'false', maxlength: 40, placeholder: 'ten-project', pattern: '[a-z0-9-]{3,40}' });
     const urlPreview = h('p', { class: 'hint' });
-    const updateUrl = () => { urlPreview.textContent = 'Link: ' + (slug.value || 'ten-project') + '.' + (window.HOSTIFY_DOMAIN || 'hostify') ; };
+    const domainSel = h('select', { id: 'domain', name: 'domain', 'aria-label': 'Domain' }, domainList.map((d) => h('option', { value: d, text: '.' + d })));
+    const updateUrl = () => { urlPreview.textContent = 'Link: https://' + (slug.value || 'ten-project') + '.' + domainSel.value; };
+    domainSel.addEventListener('change', updateUrl);
     slug.addEventListener('input', () => { slug.value = slug.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+/, ''); updateUrl(); });
 
     const repo = h('input', { id: 'repo', name: 'repo', type: 'text', placeholder: 'owner/ten-repo hoặc link GitHub (cả link thư mục con)', autocomplete: 'off', spellcheck: 'false', list: repos.repos.length ? 'repo-list' : null });
@@ -403,12 +407,12 @@
     const submit = h('button', { class: 'btn primary', type: 'submit' }, icon('rocket'), 'Tạo & deploy');
     const form = h('form', { novalidate: true, class: 'card' },
       h('div', { class: 'card-body' },
-        h('div', { class: 'field' }, h('label', { for: 'slug' }, 'Tên project'), slug, urlPreview),
+        h('div', { class: 'field' }, h('label', { for: 'slug' }, 'Tên project (subdomain)'),
+          domainList.length > 1 ? h('div', { class: 'input-group' }, slug, domainSel) : slug, urlPreview),
         h('div', { class: 'field' }, h('span', { class: 'label' }, 'Nguồn mã'), h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Nguồn mã' }, segGh, segUp)),
         h('div', { style: 'margin-top:16px' }, ghPanel, upPanel),
         h('div', { class: 'alert error form-alert', role: 'alert', hidden: true, style: 'margin-top:16px' })),
       h('div', { class: 'card-foot' }, h('p', { class: 'muted small' }, 'Web tĩnh + file trong ', h('code', null, 'api/'), ' thành serverless function.'), h('div', { class: 'row' }, h('a', { class: 'btn', href: '/dashboard' }, 'Huỷ'), submit)));
-    window.HOSTIFY_DOMAIN = domain;
     updateUrl();
     setMode(mode);
 
@@ -418,7 +422,7 @@
       if (mode === 'github' && !repo.value.trim()) return fieldError(form, { field: 'repo', message: 'Nhập repo GitHub, hoặc chọn "Tải lên".' });
       busy(submit, true);
       try {
-        const r = await api('POST', '/api/projects', { slug: slug.value, repo: mode === 'github' ? repo.value : '', branch: branch.value, rootDir: rootDir.value });
+        const r = await api('POST', '/api/projects', { slug: slug.value, domain: domainSel.value, repo: mode === 'github' ? repo.value : '', branch: branch.value, rootDir: rootDir.value });
         if (mode === 'upload') await uploadDeploy(r.project.slug, pendingUpload);
         toast('Đã tạo project ' + r.project.slug + '.');
         go('/dashboard/p/' + r.project.slug, true);
@@ -427,7 +431,7 @@
     });
     return shell(h('div', { class: 'page', style: 'max-width:720px' },
       h('div', { class: 'crumbs' }, h('a', { href: '/dashboard' }, 'Project'), h('span', { 'aria-hidden': 'true' }, '/'), h('span', null, 'Mới')),
-      h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Project mới'), h('p', { class: 'muted' }, 'Không cần build: Hostify phục vụ thẳng HTML/CSS/JS, còn file trong api/ chạy như serverless function.'))),
+      h('div', { class: 'page-head' }, h('div', null, h('h1', null, 'Project mới'), h('p', { class: 'muted' }, 'Web tĩnh chạy luôn. React, Vite, Vue, Svelte, Astro… có package.json thì Hostify tự cài và build. File trong api/ chạy như serverless function.'))),
       form), 'projects');
   }, { auth: true });
 
@@ -615,7 +619,7 @@
       h('div', { class: 'card-body stack', style: 'gap:12px' },
         h('p', { class: 'small muted' }, 'Mỗi file trong ', h('code', null, 'api/'), ' là một endpoint. Ví dụ ', h('code', null, 'api/hello.js'), ' → ', h('code', null, '/api/hello'), '.'),
         h('pre', { class: 'log', style: 'border-radius:8px' }, "import { kv } from 'hostify';\n\nexport default async (req) => {\n  const n = await kv.incr('views');\n  return Response.json({ views: n });\n};"),
-        h('p', { class: 'small muted' }, 'Giới hạn: ' + 'mỗi lần chạy tối đa 10 giây (đặt maxDuration trong hostify.json, tối đa 30 giây), 64 MB RAM.'),
+        h('p', { class: 'small muted' }, 'Giới hạn: mỗi lần chạy tối đa ' + lim('fnTimeout', 30) + ' giây (đặt maxDuration trong hostify.json, tối đa ' + lim('fnMaxTimeout', 120) + ' giây), ' + lim('fnMemoryMb', 256) + ' MB RAM.'),
         h('a', { class: 'small', href: '/docs' }, 'Đọc tài liệu đầy đủ')));
     const view = projectShell(p, '', h('div', { class: 'two-col' }, h('div', { class: 'stack' }, prodCard, h('section', { class: 'card' }, h('div', { class: 'card-body' }, actions)), recent), h('div', { class: 'stack' }, help)));
     if (deps.deployments.some((d) => d.state === 'queued' || d.state === 'building')) pollTimer = setInterval(render, 3000);
@@ -625,7 +629,7 @@
   route('/dashboard/p/:slug/deployments', async ({ slug }) => {
     const [{ project: p }, deps] = await Promise.all([api('GET', '/api/projects/' + slug), api('GET', '/api/projects/' + slug + '/deployments')]);
     const view = projectShell(p, 'deployments', h('section', { class: 'card' },
-      h('div', { class: 'card-head' }, h('h2', null, 'Tất cả deployment'), h('span', { class: 'muted small' }, 'Giữ lại 10 bản gần nhất')),
+      h('div', { class: 'card-head' }, h('h2', null, 'Tất cả deployment'), h('span', { class: 'muted small' }, 'Giữ lại các bản gần nhất')),
       deps.deployments.length ? h('ul', { class: 'list' }, deps.deployments.map((d) => deployRow(p, d, deps.productionId))) : h('div', { class: 'empty' }, 'Chưa có deploy nào.')));
     if (deps.deployments.some((d) => d.state === 'queued' || d.state === 'building')) pollTimer = setInterval(render, 3000);
     return view;
@@ -788,6 +792,82 @@
   route('/dashboard/p/:slug/settings', async ({ slug }) => {
     const r = await api('GET', '/api/projects/' + slug);
     const p = r.project;
+
+    // ---- Domain: subdomain + domain gốc ----
+    const subInput = h('input', { name: 'slug', type: 'text', value: p.slug, required: true, maxlength: 40, spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Subdomain' });
+    const domainList = r.domains && r.domains.length ? r.domains : [r.domain];
+    const domSel = h('select', { name: 'domain', 'aria-label': 'Domain gốc' }, domainList.map((d) => h('option', { value: d, text: '.' + d, selected: d === p.domain })));
+    const domPreview = h('p', { class: 'hint' });
+    const updDom = () => { domPreview.textContent = 'Link mới: https://' + (subInput.value || p.slug) + '.' + domSel.value; };
+    subInput.addEventListener('input', () => { subInput.value = subInput.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+/, ''); updDom(); });
+    domSel.addEventListener('change', updDom);
+    updDom();
+    const saveDom = h('button', { class: 'btn primary', type: 'submit' }, 'Đổi domain');
+    const domForm = h('form', { class: 'card', novalidate: true },
+      h('div', { class: 'card-head' }, h('h2', null, 'Domain')),
+      h('div', { class: 'card-body' },
+        h('div', { class: 'field' }, h('label', null, 'Subdomain'), h('div', { class: 'input-group' }, subInput, domainList.length > 1 ? domSel : h('span', { class: 'addon', text: '.' + domainList[0] })), domPreview,
+          h('p', { class: 'hint' }, 'Đổi xong link cũ ngừng hoạt động. Đổi domain gốc thì link ở domain cũ tự chuyển sang domain mới.'))),
+      h('div', { class: 'card-foot' }, h('span'), saveDom));
+    domForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (subInput.value === p.slug && domSel.value === p.domain) return toast('Không có gì thay đổi.');
+      const ok = await confirmDialog({ title: 'Đổi domain?', text: 'Link mới: ' + domPreview.textContent.replace('Link mới: ', '') + '. Link hiện tại ' + host(p.url) + (subInput.value !== p.slug ? ' sẽ ngừng hoạt động.' : ' sẽ chuyển hướng sang link mới.'), ok: 'Đổi domain' });
+      if (!ok) return;
+      busy(saveDom, true);
+      try {
+        const res = await api('PATCH', '/api/projects/' + slug, { slug: subInput.value, domain: domSel.value });
+        toast('Đã đổi domain.');
+        go('/dashboard/p/' + res.project.slug + '/settings', true);
+      } catch (err) { fieldError(domForm, err); }
+      finally { busy(saveDom, false); }
+    });
+
+    // ---- Domain riêng ----
+    const customBox = h('div', { class: 'stack', style: 'gap:12px' });
+    const drawCustom = (list) => {
+      customBox.replaceChildren(...(list.length ? list.map((c) => {
+        const verify = h('button', { class: 'btn sm', type: 'button' }, 'Kiểm tra');
+        const del = h('button', { class: 'btn sm ghost', type: 'button' }, 'Gỡ');
+        verify.addEventListener('click', async () => {
+          busy(verify, true);
+          try { const res = await api('POST', '/api/projects/' + slug + '/domains/' + encodeURIComponent(c.host) + '/verify', {}); toast('Đã xác minh ' + c.host + '.'); drawCustom(res.customDomains); }
+          catch (err) { toast(err.message, 'error'); } finally { busy(verify, false); }
+        });
+        del.addEventListener('click', async () => {
+          if (!(await confirmDialog({ title: 'Gỡ ' + c.host + '?', text: 'Domain này sẽ ngừng trỏ tới project.', ok: 'Gỡ', danger: true }))) return;
+          const res = await api('DELETE', '/api/projects/' + slug + '/domains/' + encodeURIComponent(c.host)); drawCustom(res.customDomains);
+        });
+        return h('div', { class: 'custom-domain' },
+          h('div', { class: 'row' }, h('b', { class: 'mono grow truncate', text: c.host }), c.verified ? h('span', { class: 'badge ready', text: 'Đang hoạt động' }) : h('span', { class: 'badge plain', text: 'Chờ xác minh' }), c.verified ? null : verify, del),
+          c.verified ? null : h('div', { class: 'dns-steps small' },
+            h('p', { class: 'muted' }, '1. Thêm bản ghi TXT để xác minh bạn sở hữu domain:'),
+            h('div', { class: 'dns-row' }, h('span', { class: 'muted', text: 'TXT' }), h('code', { text: c.txtName }), h('code', { text: c.txtValue }), h('button', { class: 'btn sm ghost', type: 'button', onclick: () => copy(c.txtValue) }, icon('copy'), h('span', { class: 'sr-only' }, 'Sao chép'))),
+            h('p', { class: 'muted' }, '2. Trỏ domain về Hostify (bật proxy Cloudflare):'),
+            h('div', { class: 'dns-row' }, h('span', { class: 'muted', text: 'CNAME' }), h('code', { text: c.host }), h('code', { text: host(p.url) })),
+            h('p', { class: 'muted' }, 'Rồi bấm Kiểm tra. CNAME tới domain Cloudflare khác tài khoản có thể bị chặn; khi đó nhờ admin hướng dẫn trỏ thẳng về server.')));
+      }) : [h('p', { class: 'muted small' }, 'Chưa có domain riêng.')]));
+    };
+    drawCustom(p.customDomains || []);
+    const newHost = h('input', { type: 'text', placeholder: 'www.ten-ban.com', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Domain riêng' });
+    const addHost = h('button', { class: 'btn', type: 'submit' }, icon('plus'), 'Thêm');
+    const customForm = h('form', { class: 'row', novalidate: true, style: 'flex-wrap:nowrap' }, newHost, addHost);
+    customForm.addEventListener('submit', async (e) => {
+      e.preventDefault(); busy(addHost, true);
+      try { const res = await api('POST', '/api/projects/' + slug + '/domains', { host: newHost.value }); newHost.value = ''; drawCustom(res.customDomains); }
+      catch (err) { toast(err.message, 'error'); } finally { busy(addHost, false); }
+    });
+    const custom = h('section', { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', null, 'Domain riêng')),
+      h('div', { class: 'card-body stack', style: 'gap:16px' }, h('p', { class: 'muted small' }, 'Gắn domain bạn sở hữu (vd www.ten-ban.com) vào project.'), customForm, customBox));
+
+    // ---- Build ----
+    const buildCard = h('section', { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', null, 'Build'), r.canBuild ? h('span', { class: 'badge ready', text: 'Được phép' }) : h('span', { class: 'badge plain', text: 'Chưa bật' })),
+      h('div', { class: 'card-body stack', style: 'gap:8px' },
+        h('p', { class: 'small muted' }, 'Repo có package.json với script build (React, Vite, Vue, Svelte, Astro, Next export, Angular…) sẽ được cài và build tự động, tối đa ' + lim('buildMinutes', 15) + ' phút. Biến môi trường của project (vd VITE_API_URL) dùng được lúc build.'),
+        r.canBuild ? null : h('p', { class: 'small' }, 'Tài khoản của bạn chưa được bật build trên server. Nhờ admin bật, hoặc build sẵn bằng GitHub Actions.'),
+        h('a', { class: 'small', href: '/docs#d-build' }, 'Cách cấu hình build')));
     const repo = h('input', { name: 'repo', type: 'text', value: p.repo, placeholder: 'owner/ten-repo', spellcheck: 'false' });
     const branch = h('input', { name: 'branch', type: 'text', value: p.branch, spellcheck: 'false' });
     const rootDir = h('input', { name: 'rootDir', type: 'text', value: p.rootDir, placeholder: '(gốc repo)', spellcheck: 'false' });
@@ -845,7 +925,7 @@
           try { await api('DELETE', '/api/projects/' + slug, { confirm: ok }); toast('Đã xoá project.'); go('/dashboard', true); } catch (e) { toast(e.message, 'error'); }
         },
       }, 'Xoá project…')));
-    return projectShell(p, 'settings', h('div', { class: 'stack', style: 'max-width:760px' }, git, hooks, danger));
+    return projectShell(p, 'settings', h('div', { class: 'stack', style: 'max-width:760px' }, domForm, custom, git, buildCard, hooks, danger));
   }, { auth: true });
 
   // ---------- Tài khoản ----------
@@ -939,14 +1019,41 @@
     const userRows = r.users.map((u) => {
       const btn = u.id === me.id ? null : h('button', { class: 'btn sm ' + (u.disabled ? '' : 'danger'), type: 'button' }, u.disabled ? 'Mở khoá' : 'Khoá');
       if (btn) btn.addEventListener('click', async () => { await api('POST', '/api/admin/users/' + u.id + '/disable', { disabled: !u.disabled }); render(); });
-      return h('tr', null, h('td', { text: u.email || '@' + u.github_login }), h('td', { text: String(u.projects) }), h('td', { text: new Date(u.created_at).toLocaleDateString('vi-VN') }), h('td', null, u.disabled ? h('span', { class: 'badge error', text: 'Khoá' }) : h('span', { class: 'badge ready', text: 'Hoạt động' })), h('td', null, btn));
+      // Quyền build: admin luôn có; BUILD_FOR=all thì ai cũng có.
+      const buildToggle = u.admin || r.buildFor !== 'trusted'
+        ? h('span', { class: 'muted small', text: u.canBuild ? 'Có' : 'Không' })
+        : h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: u.canBuild, onchange: async (e) => { await api('POST', '/api/admin/users/' + u.id + '/build', { canBuild: e.target.checked }); toast(e.target.checked ? 'Đã cho phép build.' : 'Đã tắt build.'); } }), 'Cho build');
+      return h('tr', null, h('td', { text: u.email || '@' + u.github_login }), h('td', { text: String(u.projects) }), h('td', { text: new Date(u.created_at).toLocaleDateString('vi-VN') }), h('td', null, buildToggle), h('td', null, u.disabled ? h('span', { class: 'badge error', text: 'Khoá' }) : h('span', { class: 'badge ready', text: 'Hoạt động' })), h('td', null, btn));
     });
+    // ---- Domain gốc ----
+    const domRows = r.domains.map((d) => {
+      const del = d.isDefault ? h('span', { class: 'muted small', text: 'Mặc định' }) : h('button', { class: 'btn sm danger', type: 'button' }, 'Xoá');
+      if (!d.isDefault) del.addEventListener('click', async () => {
+        if (!(await confirmDialog({ title: 'Xoá domain ' + d.name + '?', text: d.projects + ' project đang dùng domain này sẽ chuyển về domain mặc định.', ok: 'Xoá', danger: true }))) return;
+        await api('DELETE', '/api/admin/domains/' + encodeURIComponent(d.name)); toast('Đã xoá.'); render();
+      });
+      return h('tr', null, h('td', null, h('code', { text: '*.' + d.name })), h('td', { text: String(d.projects) }), h('td', null, del));
+    });
+    const newDom = h('input', { type: 'text', placeholder: 'vd onlinehost.cc.cd', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Domain mới' });
+    const addDom = h('button', { class: 'btn', type: 'submit' }, icon('plus'), 'Thêm domain');
+    const domForm = h('form', { class: 'row', novalidate: true, style: 'flex-wrap:nowrap' }, newDom, addDom);
+    domForm.addEventListener('submit', async (e) => {
+      e.preventDefault(); busy(addDom, true);
+      try { await api('POST', '/api/admin/domains', { domain: newDom.value }); toast('Đã thêm domain.'); render(); }
+      catch (err) { toast(err.message, 'error'); } finally { busy(addDom, false); }
+    });
+    const domCard = h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Domain cho project')),
+      h('div', { class: 'card-body stack', style: 'gap:16px' },
+        h('p', { class: 'muted small' }, 'Người dùng chọn một trong các domain này khi tạo hoặc sửa project. Mỗi domain cần bản ghi DNS * và @ trỏ về server (proxy Cloudflare + Origin Rule đổi port như domain hiện có).'),
+        domForm),
+      h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Domain', 'Project', ''].map((x) => h('th', { text: x })))), h('tbody', null, domRows))));
     return shell(h('div', { class: 'page' },
       h('div', { class: 'page-head' }, h('h1', null, 'Quản trị')),
       h('div', { class: 'meta-grid', style: 'margin-bottom:24px' }, stat('Người dùng', r.stats.users), stat('Project', r.stats.projects), stat('Dung lượng deploy', bytes(r.stats.storage)), stat('Lượt gọi function 24h', r.stats.invocations24h)),
       h('div', { class: 'stack' },
         h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Project')), h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Tên', 'Chủ', 'Nguồn', 'Trạng thái', ''].map((x) => h('th', { text: x })))), h('tbody', null, projRows)))),
-        h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Người dùng')), h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Tài khoản', 'Project', 'Tham gia', 'Trạng thái', ''].map((x) => h('th', { text: x })))), h('tbody', null, userRows)))))), 'admin');
+        domCard,
+        h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Người dùng')), h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Tài khoản', 'Project', 'Tham gia', 'Build', 'Trạng thái', ''].map((x) => h('th', { text: x })))), h('tbody', null, userRows)))))), 'admin');
   }, { auth: true });
 
   // ---------- Khởi động ----------
