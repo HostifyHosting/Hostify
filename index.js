@@ -79,13 +79,13 @@ const pub = path.join(__dirname, 'public');
 // Gắn ?v=<hash nội dung> vào link CSS/JS, để mỗi lần deploy trình duyệt và Cloudflare tải bản mới.
 const assetVersion = (() => {
   const h = require('crypto').createHash('sha1');
-  for (const f of fs.readdirSync(pub).sort()) if (/\.(js|css)$/.test(f)) h.update(fs.readFileSync(path.join(pub, f)));
+  for (const f of fs.readdirSync(pub).sort()) if (/\.(js|css|svg)$/.test(f)) h.update(fs.readFileSync(path.join(pub, f)));
   return h.digest('hex').slice(0, 10);
 })();
 const pages = {};
 const html = (file) => (req, res) => {
   pages[file] ??= fs.readFileSync(path.join(pub, file), 'utf8')
-    .replace(/((?:href|src)="\/[\w.-]+\.(?:js|css))"/g, `$1?v=${assetVersion}"`);
+    .replace(/((?:href|src)="\/[\w.-]+\.(?:js|css|svg))"/g, `$1?v=${assetVersion}"`);
   res.set('Cache-Control', 'no-cache').type('html').send(pages[file]);
 };
 app.get('/', html('index.html'));
