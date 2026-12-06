@@ -62,7 +62,7 @@
   }
   function logo() {
     const wrap = document.createElement('span');
-    wrap.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5v14H3zM16 3h5v14h-5zM8 10h8v4H8z"/></svg>';
+    wrap.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#000"/><path fill="#fff" d="M7.9 11.5h4.5v12.6H7.9zM19.6 7.9h4.5v12.6h-4.5zM12.4 14.2h7.2v3.6h-7.2z"/></svg>';
     return wrap.firstChild;
   }
 

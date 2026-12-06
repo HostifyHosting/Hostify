@@ -132,7 +132,8 @@ code { background: var(--muted); border-radius: 4px; padding: 1px 5px; overflow-
 
 /* ---------- Logo ---------- */
 .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 1rem; color: var(--fg); text-decoration: none; }
-.brand svg { width: 20px; height: 20px; fill: currentColor; }
+/* Logo: tròn đen, chữ H trắng. Viền mảnh để vẫn thấy trên nền đen. */
+.brand svg { width: 24px; height: 24px; flex: none; border-radius: 50%; box-shadow: 0 0 0 1px var(--border-strong); }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -284,7 +285,7 @@ pre.log { margin: 0; padding: var(--space-4); background: var(--code-bg); color:
 .auth-card { width: 100%; max-width: 380px; border: 0; background: transparent; }
 .auth-card .card-body { padding: 0; }
 .auth-head { display: grid; gap: var(--space-3); justify-items: center; text-align: center; margin-bottom: var(--space-6); }
-.auth-head .brand svg { width: 28px; height: 28px; }
+.auth-head .brand svg { width: 32px; height: 32px; }
 .divider { display: flex; align-items: center; gap: var(--space-3); color: var(--muted-fg); font-size: .8125rem; margin: var(--space-5) 0; }
 .divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
 
