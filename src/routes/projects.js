@@ -316,8 +316,10 @@ admin.get('/overview', (req, res) => {
   res.json({
     stats,
     buildFor: config.buildFor,
+    buildEveryone: require('../deploy').buildForEveryone(),
+    sandbox: { ready: require('../deploy/sandbox').ready(), reason: require('../deploy/sandbox').state.reason },
     domains: domains.list().map((d) => ({ name: d, isDefault: domains.isDefault(d), projects: get('SELECT COUNT(*) AS n FROM projects WHERE COALESCE(domain, ?) = ?', domains.list()[0], d).n })),
-    users: users.map((u) => ({ ...u, disabled: Boolean(u.disabled), canBuild: Boolean(u.can_build) || auth.isAdmin(u) || config.buildFor === 'all', admin: auth.isAdmin(u) })),
+    users: users.map((u) => ({ ...u, disabled: Boolean(u.disabled), canBuild: config.buildFor !== 'off' && (Boolean(u.can_build) || auth.isAdmin(u) || require('../deploy').buildForEveryone()), admin: auth.isAdmin(u) })),
     projects: list.map((p) => ({ ...projects.publicProject(p), owner: p.owner })),
   });
 });

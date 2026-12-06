@@ -1019,8 +1019,8 @@
     const userRows = r.users.map((u) => {
       const btn = u.id === me.id ? null : h('button', { class: 'btn sm ' + (u.disabled ? '' : 'danger'), type: 'button' }, u.disabled ? 'Mở khoá' : 'Khoá');
       if (btn) btn.addEventListener('click', async () => { await api('POST', '/api/admin/users/' + u.id + '/disable', { disabled: !u.disabled }); render(); });
-      // Quyền build: admin luôn có; BUILD_FOR=all thì ai cũng có.
-      const buildToggle = u.admin || r.buildFor !== 'trusted'
+      // Quyền build: admin luôn có; khi build chạy trong sandbox (hoặc BUILD_FOR=all) thì ai cũng có.
+      const buildToggle = u.admin || r.buildEveryone || r.buildFor === 'off'
         ? h('span', { class: 'muted small', text: u.canBuild ? 'Có' : 'Không' })
         : h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: u.canBuild, onchange: async (e) => { await api('POST', '/api/admin/users/' + u.id + '/build', { canBuild: e.target.checked }); toast(e.target.checked ? 'Đã cho phép build.' : 'Đã tắt build.'); } }), 'Cho build');
       return h('tr', null, h('td', { text: u.email || '@' + u.github_login }), h('td', { text: String(u.projects) }), h('td', { text: new Date(u.created_at).toLocaleDateString('vi-VN') }), h('td', null, buildToggle), h('td', null, u.disabled ? h('span', { class: 'badge error', text: 'Khoá' }) : h('span', { class: 'badge ready', text: 'Hoạt động' })), h('td', null, btn));
@@ -1053,7 +1053,7 @@
       h('div', { class: 'stack' },
         h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Project')), h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Tên', 'Chủ', 'Nguồn', 'Trạng thái', ''].map((x) => h('th', { text: x })))), h('tbody', null, projRows)))),
         domCard,
-        h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Người dùng')), h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Tài khoản', 'Project', 'Tham gia', 'Build', 'Trạng thái', ''].map((x) => h('th', { text: x })))), h('tbody', null, userRows)))))), 'admin');
+        h('section', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', null, 'Người dùng'), h('span', { class: 'muted small', text: r.sandbox && r.sandbox.ready ? 'Build chạy trong sandbox, ai cũng build được' : 'Sandbox build: ' + (r.sandbox ? r.sandbox.reason : '?') })), h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, ['Tài khoản', 'Project', 'Tham gia', 'Build', 'Trạng thái', ''].map((x) => h('th', { text: x })))), h('tbody', null, userRows)))))), 'admin');
   }, { auth: true });
 
   // ---------- Khởi động ----------

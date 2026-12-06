@@ -1,17 +1,17 @@
 'use strict';
 // Build project có package.json (React, Vite, Vue, Svelte, Astro, Next export, Angular…):
 // npm install → npm run build → tìm thư mục kết quả → xoá node_modules.
-// Lệnh build là mã của chủ repo nên chỉ chạy cho tài khoản được phép (xem BUILD_FOR).
+// Lệnh build là mã của chủ repo nên chạy trong sandbox proot (xem sandbox.js): không thấy code, .env,
+// database hay site của người khác. Không có sandbox thì chỉ tài khoản được phép mới build (BUILD_FOR).
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const config = require('../config');
 const { HttpError } = require('../validate');
+const sandbox = require('./sandbox');
 
 const npmCache = path.join(config.dataRoot, 'npm-cache');
-const buildHome = path.join(config.dataRoot, 'build-home');
 fs.mkdirSync(npmCache, { recursive: true });
-fs.mkdirSync(buildHome, { recursive: true });
 
 // Mỗi lần chỉ một build, để không vắt kiệt RAM/CPU của server.
 let lock = Promise.resolve();
@@ -76,11 +76,11 @@ function plan(dir, cfg) {
 
 const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
 
-/** Chạy một lệnh shell trong thư mục build, đẩy log theo từng dòng. */
-function exec(cmd, { cwd, env, log, timeoutMs }) {
+/** Chạy một lệnh shell (spec = { file, args, env }) trong thư mục build, đẩy log theo từng dòng. */
+function exec(cmd, spec, { cwd, log, timeoutMs }) {
   return new Promise((resolve, reject) => {
     log(`$ ${cmd}`);
-    const child = spawn('sh', ['-c', cmd], { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(spec.file, spec.args, { cwd, env: spec.env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let buf = '';
     let lines = 0;
     const flush = (all) => {
@@ -148,15 +148,13 @@ async function maybeBuild({ dir, cfg, env, log, allowed }) {
   }
   return exclusive(async () => {
     const started = Date.now();
-    log(`Phát hiện ${p.framework ? p.framework.name : 'project Node'}${p.lockfile ? ` (có ${p.lockfile}, cài bằng npm)` : ''}. Bắt đầu build…`);
-    const nodeDir = path.dirname(process.execPath);
-    const baseEnv = {
-      PATH: `${path.join(dir, 'node_modules', '.bin')}:${nodeDir}:${process.env.PATH || '/usr/local/bin:/usr/bin:/bin'}`,
-      HOME: buildHome,
+    const boxed = sandbox.ready();
+    log(`Phát hiện ${p.framework ? p.framework.name : 'project Node'}${p.lockfile ? ` (có ${p.lockfile}, cài bằng npm)` : ''}. Bắt đầu build${boxed ? ' trong sandbox' : ''}…`);
+    const common = {
       LANG: 'C.UTF-8',
       TERM: 'dumb',
       NO_COLOR: '1',
-      npm_config_cache: npmCache,
+      CI: '1',
       npm_config_update_notifier: 'false',
       npm_config_fund: 'false',
       npm_config_audit: 'false',
@@ -165,22 +163,57 @@ async function maybeBuild({ dir, cfg, env, log, allowed }) {
       GATSBY_TELEMETRY_DISABLED: '1',
       NODE_OPTIONS: `--max-old-space-size=${config.buildMemoryMb}`,
       HOSTIFY: '1',
-      ...env, // biến môi trường của project (vd VITE_API_URL) dùng được lúc build
+    };
+    const s = sandbox.scratch();
+    // Biến môi trường của project (vd VITE_API_URL) dùng được lúc build.
+    const specFor = (cmd, extra) => {
+      if (boxed) return sandbox.wrap(cmd, { dir, home: s.home, tmp: s.tmp, env: { ...common, ...env, ...extra } });
+      const nodeDir = path.dirname(process.execPath);
+      return {
+        file: 'sh',
+        args: ['-c', cmd],
+        env: {
+          PATH: `${path.join(dir, 'node_modules', '.bin')}:${nodeDir}:${process.env.PATH || '/usr/local/bin:/usr/bin:/bin'}`,
+          HOME: s.home,
+          TMPDIR: s.tmp,
+          npm_config_cache: npmCache,
+          ...common, ...env, ...extra,
+        },
+      };
     };
     const timeoutMs = config.buildTimeoutMs;
     const deadline = started + timeoutMs;
     const left = () => Math.max(1000, deadline - Date.now());
     try {
-      if (p.installCommand) await exec(p.installCommand, { cwd: dir, env: baseEnv, log, timeoutMs: left() });
-      await exec(p.buildCommand, { cwd: dir, env: { ...baseEnv, NODE_ENV: 'production' }, log, timeoutMs: left() });
+      if (p.installCommand) await exec(p.installCommand, specFor(p.installCommand, {}), { cwd: dir, log, timeoutMs: left() });
+      await exec(p.buildCommand, specFor(p.buildCommand, { NODE_ENV: 'production' }), { cwd: dir, log, timeoutMs: left() });
+      // node_modules chỉ cần lúc build; xoá cho nhẹ ổ đĩa. Symlink do build tạo ra cũng bỏ hết
+      // (không để một link trỏ ra ngoài, vd tới file của server, bị phục vụ như file tĩnh).
+      cleanup(dir);
       const outputDirectory = findOutput(dir, p.framework, cfg.outputDirectory);
       log(`Build xong sau ${((Date.now() - started) / 1000).toFixed(0)} giây. Thư mục kết quả: ${outputDirectory}/`);
       return { outputDirectory, spa: Boolean(p.framework && p.framework.spa), framework: p.framework ? p.framework.id : 'node' };
     } finally {
-      // node_modules chỉ cần lúc build; xoá cho nhẹ ổ đĩa.
-      fs.rmSync(path.join(dir, 'node_modules'), { recursive: true, force: true });
+      cleanup(dir);
+      s.cleanup();
     }
   });
+}
+
+/** Xoá node_modules và mọi symlink trong thư mục build. */
+function cleanup(dir) {
+  fs.rmSync(path.join(dir, 'node_modules'), { recursive: true, force: true });
+  const walk = (d) => {
+    let entries;
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const p = path.join(d, e.name);
+      if (e.isSymbolicLink()) fs.rmSync(p, { force: true });
+      else if (e.isDirectory()) walk(p);
+      else if (!e.isFile()) fs.rmSync(p, { force: true }); // fifo, socket…
+    }
+  };
+  walk(dir);
 }
 
 /** Đếm file + dung lượng của thư mục (sau build). */
@@ -198,4 +231,4 @@ function measure(dir) {
   return { files, bytes };
 }
 
-module.exports = { maybeBuild, plan, detect, measure, FRAMEWORKS };
+module.exports = { maybeBuild, plan, detect, measure, cleanup, FRAMEWORKS };

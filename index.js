@@ -103,4 +103,12 @@ app.use((req, res) => res.status(404).type('text').send('Không tìm thấy'));
 
 app.listen(config.port, config.host, () => {
   console.log(`[hostify] chạy tại http://${config.host}:${config.port} · project: ${domains.list().map((d) => '*.' + d).join(', ')}`);
+  // Thử sandbox build (proot) một lần lúc khởi động.
+  const sandbox = require('./src/deploy/sandbox');
+  sandbox.selfTest()
+    .then((st) => {
+      console.log(`[sandbox] ${st.ready ? 'Build chạy trong sandbox: ' : 'Không dùng được sandbox: '}${st.reason} · ${JSON.stringify(sandbox.machine())}`);
+      for (const r of st.results) console.log('[sandbox]   ' + JSON.stringify(r));
+    })
+    .catch((e) => console.log('[sandbox] Lỗi khi tự kiểm tra: ' + e.message));
 });

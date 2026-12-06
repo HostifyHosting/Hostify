@@ -86,7 +86,8 @@ Nếu không bật OAuth, repo công khai vẫn deploy được. Webhook thì ng
 | `MAX_PROJECTS_PER_USER` | `50` | |
 | `MAX_DEPLOY_MB` / `MAX_DEPLOY_FILES` | `300` / `30000` | Giới hạn mỗi lần deploy |
 | `DEPLOYS_PER_HOUR` | `120` | Số lần deploy mỗi tài khoản mỗi giờ |
-| `BUILD_FOR` | `trusted` | Ai được build (`npm install` + `npm run build`) trên server: `trusted` (admin và tài khoản được admin bật), `all`, `off` |
+| `BUILD_FOR` | `auto` | Ai được build (`npm install` + `npm run build`): `auto` (mọi người nếu sandbox chạy được, không thì chỉ admin và tài khoản được bật), `trusted`, `all`, `off` |
+| `BUILD_SANDBOX` | `auto` | Chạy build trong sandbox proot (`vendor/proot`, Linux ARM64 hoặc proot có sẵn / `PROOT_BIN`). Server tự kiểm tra lúc khởi động. `off` để tắt |
 | `BUILD_TIMEOUT_MINUTES` / `BUILD_MEMORY_MB` | `15` / `2048` | Thời gian và RAM tối đa cho một lần build |
 | `KEEP_DEPLOYMENTS` | `10` | Số bản deploy giữ lại cho mỗi project |
 | `FN_TIMEOUT_SECONDS` / `FN_MAX_TIMEOUT_SECONDS` | `30` / `120` | Thời gian chạy mặc định / tối đa (khi đặt `maxDuration`) |

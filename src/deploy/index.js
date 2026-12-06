@@ -30,9 +30,15 @@ function appendLog(id, line) {
 }
 
 /** Chủ project có được chạy lệnh build trên server không. */
+/** Mọi người đều được build? (BUILD_FOR=all, hoặc auto + sandbox chạy được) */
+function buildForEveryone() {
+  if (config.buildFor === 'all') return true;
+  return config.buildFor === 'auto' && require('./sandbox').ready();
+}
+
 function canBuild(project) {
   if (config.buildFor === 'off') return false;
-  if (config.buildFor === 'all') return true;
+  if (buildForEveryone()) return true;
   const owner = get('SELECT email, can_build FROM users WHERE id = ?', project.user_id);
   return Boolean(owner && (owner.can_build || require('../auth').isAdmin(owner)));
 }
@@ -231,4 +237,4 @@ function removeDeployment(project, deployId) {
 // Khởi động lại giữa chừng → đánh dấu lỗi các bản đang dở.
 run("UPDATE deployments SET state = 'error', log = log || ? WHERE state IN ('queued','building')", '[restart] Máy chủ khởi động lại khi đang deploy. Hãy deploy lại.\n');
 
-module.exports = { enqueue, promote, removeDeployment, canBuild };
+module.exports = { enqueue, promote, removeDeployment, canBuild, buildForEveryone };

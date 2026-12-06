@@ -76,7 +76,7 @@
   "buildCommand": "npm run build:prod",
   "outputDirectory": "dist"
 }</pre>
-              <p>Đặt <code>"buildCommand": ""</code> để tắt build. Build chạy trên server nên tài khoản cần được admin bật <b>Cho build</b>.</p>
+              <p>Đặt <code>"buildCommand": ""</code> để tắt build. Mỗi lần build chạy trong một sandbox riêng: chỉ thấy code của chính project, không đọc được file của server hay project khác, và bị xoá sạch sau khi build xong.</p>
               <h3>Build bằng GitHub Actions</h3>
               <p>Không muốn build trên server, hoặc project nặng: để GitHub build rồi đẩy kết quả sang nhánh <code>hostify</code>. Trong Hostify đặt <b>Nhánh production</b> là <code>hostify</code>. Thêm file <code>.github/workflows/hostify.yml</code>:</p>
 <pre class="log doc-code">name: Build cho Hostify

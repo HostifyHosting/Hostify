@@ -64,8 +64,11 @@ Object.assign(module.exports, {
   deploysPerHour: num(process.env.DEPLOYS_PER_HOUR, 120),
   maxEnvVars: num(process.env.MAX_ENV_VARS, 300),
   // Build (npm install + npm run build) trên server.
-  // BUILD_FOR: "trusted" (admin + tài khoản được admin cho phép), "all" (mọi người), "off".
-  buildFor: (process.env.BUILD_FOR || 'trusted').toLowerCase(),
+  // BUILD_FOR: "auto" (mọi người nếu sandbox chạy được, không thì chỉ admin + tài khoản được cho phép),
+  // "trusted" (luôn chỉ admin + tài khoản được cho phép), "all" (mọi người, kể cả khi không có sandbox), "off".
+  buildFor: (process.env.BUILD_FOR || 'auto').toLowerCase(),
+  // BUILD_SANDBOX: "auto" (dùng proot nếu qua được bài tự kiểm tra) hoặc "off".
+  buildSandbox: (process.env.BUILD_SANDBOX || 'auto').toLowerCase(),
   buildTimeoutMs: num(process.env.BUILD_TIMEOUT_MINUTES, 15) * 60 * 1000,
   buildMemoryMb: num(process.env.BUILD_MEMORY_MB, 2048),
   kvQuotaBytes: num(process.env.KV_QUOTA_MB, 200) * 1024 * 1024,
