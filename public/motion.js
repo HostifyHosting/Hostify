@@ -7,6 +7,7 @@
     [data-clip="left|right|up"]        mở khung bằng clip-path
     [data-parallax="-30"]              dịch trục Y theo tiến trình cuộn (px)
     [data-magnetic]                    hút nhẹ theo con trỏ chuột
+    [data-tilt="8"]                    nghiêng 3D theo con trỏ (độ), kèm vệt sáng
 */
 (() => {
   'use strict';
@@ -160,6 +161,36 @@
     });
   }
 
+  // ---------- [data-tilt] ----------
+  // Nghiêng 3D theo con trỏ, kèm vệt sáng theo vị trí chuột.
+  function tilt(el) {
+    if (!finePointer) return;
+    const max = parseFloat(el.dataset.tilt) || 8;
+    gsap.set(el, { transformPerspective: 900 });
+    const rx = gsap.quickTo(el, 'rotationX', { duration: 0.5, ease: 'power3.out' });
+    const ry = gsap.quickTo(el, 'rotationY', { duration: 0.5, ease: 'power3.out' });
+    const onMove = (e) => {
+      const r = el.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width;
+      const ny = (e.clientY - r.top) / r.height;
+      ry((nx - 0.5) * 2 * max);
+      rx((0.5 - ny) * 2 * max);
+      el.style.setProperty('--gx', `${(nx * 100).toFixed(1)}%`);
+      el.style.setProperty('--gy', `${(ny * 100).toFixed(1)}%`);
+      el.style.setProperty('--go', '1');
+    };
+    const onLeave = () => {
+      el.style.setProperty('--go', '0');
+      gsap.to(el, { rotationX: 0, rotationY: 0, duration: 1, ease: 'elastic.out(1, 0.5)', overwrite: true });
+    };
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerleave', onLeave);
+    ctx.add(() => () => {
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerleave', onLeave);
+    });
+  }
+
   // Chờ font tải xong rồi mới tách dòng, để số dòng đúng với chữ thật.
   const start = () => {
     ctx.add(() => {
@@ -167,6 +198,7 @@
       document.querySelectorAll('[data-clip]').forEach(clip);
       document.querySelectorAll('[data-parallax]').forEach(parallax);
       document.querySelectorAll('[data-magnetic]').forEach(magnetic);
+      document.querySelectorAll('[data-tilt]').forEach(tilt);
     });
     ready();
     ScrollTrigger.refresh();

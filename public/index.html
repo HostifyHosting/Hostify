@@ -39,12 +39,13 @@
             <a class="btn lg pill primary" href="/dashboard" data-auth="user" hidden data-magnetic>Vào dashboard</a>
             <a class="btn lg pill" href="/docs">Đọc tài liệu</a>
           </div>
+          <ul class="hero-points">
+            <li>Web tĩnh, không cần build</li>
+            <li>Serverless function trong <span class="mono">api/</span></li>
+            <li>KV lưu dữ liệu có sẵn</li>
+          </ul>
         </div>
-        <ul class="hero-points">
-          <li>Web tĩnh, không cần build</li>
-          <li>Serverless function trong <span class="mono">api/</span></li>
-          <li>KV lưu dữ liệu có sẵn</li>
-        </ul>
+        <div class="stack3d" data-stack3d aria-hidden="true"></div>
       </div>
 
       <div class="wrap">
@@ -131,17 +132,17 @@ export default async (req) => {
       <div class="wrap">
         <h2 id="s3" class="big" data-reveal>Có sẵn trong<br>mọi project.</h2>
         <div class="cards">
-          <article class="panel card-feature">
+          <article class="panel card-feature" data-tilt>
             <h3>Subdomain HTTPS riêng</h3>
             <p class="muted">Mỗi project có một địa chỉ riêng, chứng chỉ tự động.</p>
             <span class="mono small">ten-cua-ban.<span class="dom">hostify.ccwu.cc</span></span>
           </article>
-          <article class="panel card-feature">
+          <article class="panel card-feature" data-tilt>
             <h3>Tự deploy khi push</h3>
             <p class="muted">Webhook GitHub được gắn sẵn và xác thực bằng chữ ký HMAC.</p>
             <span class="mono small">push → deploy → sẵn sàng</span>
           </article>
-          <article class="panel card-feature">
+          <article class="panel card-feature" data-tilt>
             <h3>An toàn mặc định</h3>
             <p class="muted">Function chạy trong WebAssembly, không truy cập được máy chủ hay mạng nội bộ.</p>
             <span class="mono small">sandbox · 64 MB · 10–30s</span>
@@ -151,6 +152,7 @@ export default async (req) => {
     </section>
 
     <section class="final-cta" aria-labelledby="c-h">
+      <div class="horizon" aria-hidden="true"><div class="horizon-plane"></div></div>
       <div class="wrap">
         <h2 id="c-h" class="big" data-reveal>Web tiếp theo của bạn<br>chỉ cách một lần push.</h2>
         <div class="row hero-cta">
@@ -183,5 +185,6 @@ export default async (req) => {
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/Flip.min.js" integrity="sha384-xR88kf2b8M3o5d6ggk7esxOrWIOpcbo46xvxry4lyanM4R2V7ZMwCgrEwNOfsQt0" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/split-type@0.3.4/umd/index.min.js" integrity="sha384-wQImCCD/id1jPTwSloatzKlEpnEAQ5aH8H2Ud27FnNcJ1lf2+hB75ctoWnWxyD8X" crossorigin="anonymous"></script>
   <script src="/motion.js"></script>
+  <script src="/stack3d.js"></script>
 </body>
 </html>
