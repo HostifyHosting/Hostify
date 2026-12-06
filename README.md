@@ -166,8 +166,9 @@ Trong sandbox **không có** `fs`, `child_process` và package npm.
 
 ## Giao diện
 
-Thiết kế dựa trên design system sinh từ [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill), phong cách *Minimalism & Swiss*:
-- Font Inter. Màu chính tím `#7C3AED`, màu nhấn cyan.
-- Có chế độ sáng và tối. Chữ đạt tương phản tối thiểu 4.5:1.
-- Có focus ring, tôn trọng *Reduce Motion*, *Increase Contrast* và *Reduce Transparency*.
-- Icon dạng SVG, không dùng emoji. Nút trên màn hình cảm ứng cao 44px.
+Thiết kế theo skill [baseline-ui](https://github.com/ibelick/skills) (bộ [UI Skills](https://github.com/ibelick/ui-skills)):
+- Đơn sắc theo bảng màu zinc của Tailwind; nút chính màu đen (sáng) hoặc trắng (tối). Màu xanh, vàng, đỏ chỉ dùng cho trạng thái và luôn kèm chữ.
+- Không gradient, glow, blur hay icon trong ô màu. Bóng theo thang mặc định của Tailwind.
+- Logo là chữ H có cột phải nhô lên, gợi ý "đẩy lên"; vẽ bằng `currentColor` nên tự đổi màu theo chế độ sáng / tối.
+- Font Inter. Tiêu đề `text-wrap: balance`, đoạn văn `pretty`, số liệu `tabular-nums`. Không đổi letter-spacing.
+- Chuyển động chỉ để phản hồi (≤ 200ms). Có focus ring, tôn trọng *Reduce Motion* và *Increase Contrast*.

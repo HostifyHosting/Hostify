@@ -62,7 +62,7 @@
   }
   function logo() {
     const wrap = document.createElement('span');
-    wrap.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect class="mark-bg" width="32" height="32" rx="8"/><path class="mark-fg" d="M9 17l5-9v7h5l-5 9v-7z"/></svg>';
+    wrap.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5v14H3zM16 3h5v14h-5zM8 10h8v4H8z"/></svg>';
     return wrap.firstChild;
   }
 
@@ -328,7 +328,6 @@
     } else {
       body = h('div', { class: 'grid' }, list.map((p) => h('a', { class: 'card project-card', href: '/dashboard/p/' + p.slug },
         h('div', { class: 'title' },
-          h('span', { class: 'favicon', 'aria-hidden': 'true', text: p.slug[0].toUpperCase() }),
           h('div', { style: 'min-width:0' }, h('h3', { class: 'truncate', text: p.slug }), h('div', { class: 'muted small truncate', text: host(p.url) })),
           h('span', { class: 'spacer' }),
           p.disabled ? h('span', { class: 'badge error', text: 'Bị khoá' }) : p.latest ? stateBadge(p.latest.state) : h('span', { class: 'badge plain', text: 'Chưa deploy' })),
