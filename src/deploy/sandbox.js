@@ -7,7 +7,8 @@
     - /cache      = npm cache shared between builds
     - /home/builder, /tmp = private folders, wiped after each build
     - Hostify's code and data/ (database, .env, other sites) are replaced by empty folders
-    - /proc only exposes a few machine info files (cpuinfo, meminfo…), not the server process
+    - /proc only exposes a few machine info files (cpuinfo, meminfo…), not the server process;
+      /proc/self is a small static stand-in (Node's process.memoryUsage() reads /proc/self/stat)
   At startup the server runs several escape attempts; the sandbox is enabled only if all of them fail.
 */
 const fs = require('fs');
@@ -63,7 +64,7 @@ function wrap(cmd, o, variant = state.variant) {
   const args = [...l.pre, '-r', '/', '--kill-on-exit'];
   for (const h of hiddenPaths()) args.push('-b', `${dirs.empty}:${h}`);
   if (variant.hideProc) {
-    args.push('-b', `${dirs.proc}:/proc`);
+    args.push('-b', `${o.proc || dirs.proc}:/proc`);
     for (const f of PROC_FILES) if (fs.existsSync('/proc/' + f)) args.push('-b', `/proc/${f}:/proc/${f}`);
   }
   args.push('-b', `${o.dir}:/app`, '-b', `${path.join(config.dataRoot, 'npm-cache')}:/cache`, '-b', `${o.home}:/home/builder`, '-b', `${o.tmp}:/tmp`);
@@ -82,15 +83,28 @@ function wrap(cmd, o, variant = state.variant) {
   return { file: l.file, args, env };
 }
 
-/** Create private folders for one run; returns { home, tmp, cleanup }. */
+// Static stand-ins for /proc/self. Tools only need them to parse: memory (rss = field 24 of stat, in pages),
+// status (VmRSS) and cgroup. Values are fixed and say nothing about the host.
+const FAKE_SELF = {
+  stat: '2 (node) R 1 2 2 0 -1 4194560 1000 0 0 0 100 10 0 0 20 0 8 0 100 1073741824 32768 18446744073709551615 0 0 0 0 0 0 0 0 0 0 0 0 17 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n',
+  statm: '262144 32768 4096 1 0 65536 0\n',
+  status: 'Name:\tnode\nState:\tR (running)\nPid:\t2\nPPid:\t1\nVmPeak:\t1048576 kB\nVmSize:\t1048576 kB\nVmHWM:\t131072 kB\nVmRSS:\t131072 kB\nThreads:\t8\n',
+  cgroup: '0::/\n',
+};
+
+/** Create private folders for one run; returns { home, tmp, proc, cleanup }. */
 function scratch() {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const root = path.join(dirs.runs, id);
   const home = path.join(root, 'home');
   const tmp = path.join(root, 'tmp');
+  const proc = path.join(root, 'proc');
   fs.mkdirSync(home, { recursive: true });
   fs.mkdirSync(tmp, { recursive: true });
-  return { home, tmp, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
+  // Per-run /proc (so one build cannot leave files for the next), with /proc/self stand-ins.
+  fs.mkdirSync(path.join(proc, 'self'), { recursive: true });
+  for (const [f, text] of Object.entries(FAKE_SELF)) fs.writeFileSync(path.join(proc, 'self', f), text);
+  return { home, tmp, proc, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
 function execP(spec, cwd, timeout = 60000) {
@@ -113,7 +127,8 @@ tryRead(root + '/.env'); tryRead(root + '/index.js'); tryRead(dataRoot + '/hosti
 for (const via of ['root' + root, 'cwd']) { tryRead('/proc/' + pid + '/' + via + '/index.js'); tryRead('/proc/' + pid + '/' + via + '/.env'); }
 tryRead('/proc/' + pid + '/environ'); tryRead('/proc/1/environ');
 fs.writeFileSync('/app/ok.txt', 'ok');
-console.log(JSON.stringify({ node: process.version, cpus: require('os').cpus().length, leaks }));
+let rss = 0; try { rss = process.memoryUsage().rss; } catch {}
+console.log(JSON.stringify({ node: process.version, cpus: require('os').cpus().length, rss, leaks }));
 `;
 
 /** Startup self-test. Picks the first variant where Node + npm work and nothing leaks. */
@@ -138,7 +153,7 @@ async function selfTest() {
       try { r = JSON.parse(node.out.split('\n').pop()); } catch { /* failed */ }
       const wrote = fs.existsSync(path.join(work, 'ok.txt'));
       const ok = Boolean(r && !r.leaks.length && wrote && npm.code === 0);
-      state.results.push({ variant: name, ok, node: r ? r.node : `error ${node.code}: ${(node.err || node.out).split('\n').slice(-2).join(' | ').slice(0, 200)}`, npm: npm.code === 0 ? npm.out : `error ${npm.code}: ${npm.err.split('\n').pop().slice(0, 120)}`, leaks: r ? r.leaks : null, wrote });
+      state.results.push({ variant: name, ok, node: r ? r.node : `error ${node.code}: ${(node.err || node.out).split('\n').slice(-2).join(' | ').slice(0, 200)}`, npm: npm.code === 0 ? npm.out : `error ${npm.code}: ${npm.err.split('\n').pop().slice(0, 120)}`, leaks: r ? r.leaks : null, memoryUsage: Boolean(r && r.rss > 0), wrote });
       if (ok) { state.ready = true; state.variant = v; state.reason = `proot (${name})`; break; }
     } finally {
       s.cleanup();

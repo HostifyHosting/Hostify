@@ -51,23 +51,45 @@ function projectEnv(project) {
 }
 
 function githubToken(project) {
+  return githubTokens(project)[0] || '';
+}
+
+/** Tokens to try, best first: the owner's linked GitHub account, then the server's GITHUB_TOKEN. */
+function githubTokens(project) {
   const owner = get('SELECT github_token FROM users WHERE id = ?', project.user_id);
-  try { return (owner && decrypt(owner.github_token)) || config.githubToken; } catch { return config.githubToken; }
+  let user = '';
+  try { user = (owner && owner.github_token && decrypt(owner.github_token)) || ''; } catch { /* key changed */ }
+  return [...new Set([user, config.githubToken].filter(Boolean))];
 }
 
 const encRef = (r) => r.split('/').map(encodeURIComponent).join('/');
 
 async function fetchGithub(project, ref, log) {
-  const token = githubToken(project);
-  const url = token
-    ? `https://api.github.com/repos/${project.repo}/tarball/${encRef(ref)}`
-    : `https://codeload.github.com/${project.repo}/tar.gz/${encRef(ref)}`;
-  log(`Downloading ${project.repo}@${ref}${token ? ' (with GitHub token)' : ''}…`);
-  const headers = { 'user-agent': 'hostify', accept: 'application/vnd.github+json' };
-  if (token) headers.authorization = `Bearer ${token}`;
-  const res = await fetch(url, { headers, signal: AbortSignal.timeout(5 * 60 * 1000) });
-  if (res.status === 404) {
-    throw new HttpError(404, token ? 'Repo or branch not found (check the name, branch and access).' : 'Repo or branch not found. Private repos require linking GitHub under Account.');
+  const tokens = githubTokens(project);
+  const userToken = tokens[0] && tokens[0] !== config.githubToken ? tokens[0] : '';
+  // Try each token; a rejected token (401) falls through to the next one and finally to an anonymous download.
+  const attempts = [...tokens, ''];
+  let res = null;
+  let rejected = false;
+  for (const token of attempts) {
+    const url = token
+      ? `https://api.github.com/repos/${project.repo}/tarball/${encRef(ref)}`
+      : `https://codeload.github.com/${project.repo}/tar.gz/${encRef(ref)}`;
+    log(`Downloading ${project.repo}@${ref}${token ? (token === userToken ? ' (with your GitHub account)' : ' (with the server token)') : ''}…`);
+    const headers = { 'user-agent': 'hostify', accept: 'application/vnd.github+json' };
+    if (token) headers.authorization = `Bearer ${token}`;
+    res = await fetch(url, { headers, signal: AbortSignal.timeout(5 * 60 * 1000) });
+    if (res.status !== 401 || !token) break;
+    rejected = true;
+    res.body?.cancel().catch(() => {});
+    log(token === userToken
+      ? 'GitHub rejected the token of your linked account (expired or revoked). Re-link GitHub under Account to deploy private repos.'
+      : 'GitHub rejected the server token.');
+  }
+  if (res.status === 404 || (res.status === 401 && rejected)) {
+    throw new HttpError(404, rejected
+      ? 'Repo or branch not found without a valid token. If the repo is private, re-link GitHub under Account and deploy again.'
+      : tokens.length ? 'Repo or branch not found (check the name, branch and access).' : 'Repo or branch not found. Private repos require linking GitHub under Account.');
   }
   if (!res.ok) throw new HttpError(502, `GitHub returned ${res.status}.`);
   const out = await extractGithubStream(res.body, {

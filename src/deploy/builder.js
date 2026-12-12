@@ -167,7 +167,7 @@ async function maybeBuild({ dir, cfg, env, log, allowed }) {
     const s = sandbox.scratch();
     // Project environment variables (e.g. VITE_API_URL) are available during the build.
     const specFor = (cmd, extra) => {
-      if (boxed) return sandbox.wrap(cmd, { dir, home: s.home, tmp: s.tmp, env: { ...common, ...env, ...extra } });
+      if (boxed) return sandbox.wrap(cmd, { dir, home: s.home, tmp: s.tmp, proc: s.proc, env: { ...common, ...env, ...extra } });
       const nodeDir = path.dirname(process.execPath);
       return {
         file: 'sh',
